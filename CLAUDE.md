@@ -1,0 +1,18 @@
+# US→CA — notes for Claude
+
+iPhone-first PWA for US travelers in Canada. No build step, no dependencies: everything is in `index.html` (CSS, markup, one inline script). Hosted on GitHub Pages from `main` (root); merging to `main` is the deploy.
+
+## Files
+- `index.html` — the whole app. Converters are built with `makeConverter(el, cfg)`; see the comment above it for `cfg` fields (`presets`, `keys`, `dir`, …). Sales-tax rates live in the `PROVINCES` array.
+- `sw.js` — service worker. Page is network-first (3 s fallback to cache); icons/manifest stale-while-revalidate. Bump `CACHE` only when the `SHELL` file list changes.
+- `manifest.webmanifest`, icons — home-screen install.
+
+## Conventions
+- Theme via CSS variables; dark values are defined twice (explicit `data-theme="dark"` and system-dark under `:root:not([data-theme="light"])`) — change both.
+- All persisted state goes through `store.get/set` (localStorage). Keys: `tab`, `seg:<id>`, `conv:<id>`, `province`, `taxprice`, `tip`, `fee`, `theme`, `usdcad`.
+- `parseNum` accepts arithmetic (`12.99×3+4.50`); the iOS decimal keypad has only digits and ".", hence the ±, +, × keys (`addKeys`).
+- USD figures use `effRate()` (live rate minus the chosen card fee), not `usdCad` directly.
+- Currency: Frankfurter (`api.frankfurter.dev`, fallback `.app`), cached rate as offline fallback.
+
+## Checking changes
+Serve with `python3 -m http.server` and drive it with Playwright (iPhone device profile). Frankfurter is not reachable from the cloud sandbox — mock it with `page.route`.
