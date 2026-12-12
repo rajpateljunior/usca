@@ -2,7 +2,7 @@
 
 A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD→CAD rate (ECB via Frankfurter, no API key), plus distance, speed, temperature, fuel volume, **gas price ($/L ↔ $/gal)**, fuel economy, weight, volume, length, and provincial sales tax with an optional tip for all 13 provinces and territories. Works offline after first load.
 
-Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure.
+Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure. The theme button (top right) cycles Auto (follows the iPhone setting) → Light → Dark. Each field has an ⓧ to clear it, and tapping a field selects its value so typing replaces it.
 
 ## Deploy to GitHub Pages (from your laptop)
 

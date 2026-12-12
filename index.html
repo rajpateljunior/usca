@@ -13,19 +13,37 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F6F8">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E0F13">
+<script>
+/* Apply the saved theme before first paint so there's no flash. auto | light | dark */
+(function(){
+  var t = "auto";
+  try{ t = localStorage.getItem("theme") || "auto"; }catch(e){}
+  if(t==="light" || t==="dark") document.documentElement.dataset.theme = t;
+})();
+</script>
 <style>
 :root{
   --us:#0A3161; --ca:#D80621;
   --bg:#F6F6F8; --card:#FFFFFF; --text:#17181C; --muted:#6E7178;
   --line:#E4E5EA; --seg:#ECEDF1; --seg-active:#FFFFFF;
   --shadow:0 1px 2px rgba(20,22,30,.05);
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root{
+/* Dark: when chosen explicitly, or when following the system and the system is dark */
+:root[data-theme="dark"]{
     --us:#7FA6D9; --ca:#FF5A66;
     --bg:#0E0F13; --card:#1A1C22; --text:#F1F2F5; --muted:#9A9DA6;
     --line:#2A2C34; --seg:#23252D; --seg-active:#33363F;
     --shadow:none;
+    color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --us:#7FA6D9; --ca:#FF5A66;
+    --bg:#0E0F13; --card:#1A1C22; --text:#F1F2F5; --muted:#9A9DA6;
+    --line:#2A2C34; --seg:#23252D; --seg-active:#33363F;
+    --shadow:none;
+    color-scheme:dark;
   }
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -79,6 +97,16 @@ h1{
 .card input::placeholder{color:var(--line)}
 .fromrow{display:flex; align-items:center; gap:10px}
 .fromrow input{flex:1; min-width:0}
+/* ⓧ clear button inside an input; shown only when the field has text */
+.clearwrap{position:relative; flex:1; min-width:0; display:flex}
+.clearwrap input{flex:1; min-width:0; padding-right:40px}
+.clearbtn{
+  position:absolute; right:2px; top:50%; transform:translateY(-50%);
+  width:36px; height:36px; border:0; background:transparent; color:var(--muted);
+  display:flex; align-items:center; justify-content:center;
+}
+.clearbtn[hidden]{display:none}
+.clearbtn svg{width:20px; height:20px}
 .key{
   flex:none; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
   background:var(--seg); color:var(--text); font:inherit; font-size:20px; font-weight:600;
@@ -94,7 +122,21 @@ h1{
   background:var(--us); color:#fff; font:inherit; font-size:15px; font-weight:600;
   padding:14px 16px; box-shadow:0 4px 16px rgba(0,0,0,.18);
 }
-@media (prefers-color-scheme: dark){ .updatebar{color:#0E0F13} }
+:root[data-theme="dark"] .updatebar{color:#0E0F13}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .updatebar{color:#0E0F13} }
+/* top bar: page title + theme button */
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  max-width:480px; margin:0 auto 14px;
+}
+.topbar h1{margin:0}
+.themebtn{
+  width:36px; height:36px; border-radius:18px; border:1px solid var(--line);
+  background:var(--card); color:var(--muted);
+  display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow);
+}
+.themebtn:active{transform:scale(.94)}
+.themebtn svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
 .chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px}
 .chips button{
   border:1px solid var(--line); background:var(--card); color:var(--text);
@@ -178,9 +220,12 @@ nav button.on{color:var(--ca)}
 <body>
 
 <main>
+  <div class="topbar">
+    <h1 id="pagetitle">Currency</h1>
+    <button class="themebtn" id="themebtn" aria-label="Theme"></button>
+  </div>
   <!-- CURRENCY -->
-  <section class="pane active" id="pane-currency">
-    <h1>Currency</h1>
+  <section class="pane active" id="pane-currency" data-title="Currency">
     <div id="conv-currency"></div>
     <div class="feerow">
       <span>Card FX fee</span>
@@ -210,8 +255,7 @@ nav button.on{color:var(--ca)}
   </section>
 
   <!-- DISTANCE & SPEED -->
-  <section class="pane" id="pane-distance">
-    <h1>Distance &amp; Speed</h1>
+  <section class="pane" id="pane-distance" data-title="Distance &amp; Speed">
     <div class="seg" id="seg-distance">
       <button class="on" data-show="conv-dist">Distance</button>
       <button data-show="conv-speed">Speed</button>
@@ -221,14 +265,12 @@ nav button.on{color:var(--ca)}
   </section>
 
   <!-- TEMPERATURE -->
-  <section class="pane" id="pane-temp">
-    <h1>Temperature</h1>
+  <section class="pane" id="pane-temp" data-title="Temperature">
     <div id="conv-temp"></div>
   </section>
 
   <!-- FUEL -->
-  <section class="pane" id="pane-fuel">
-    <h1>Fuel</h1>
+  <section class="pane" id="pane-fuel" data-title="Fuel">
     <div class="seg" id="seg-fuel">
       <button class="on" data-show="conv-gas">Volume</button>
       <button data-show="conv-price">Price</button>
@@ -240,8 +282,7 @@ nav button.on{color:var(--ca)}
   </section>
 
   <!-- MEASUREMENTS -->
-  <section class="pane" id="pane-measure">
-    <h1>Measurements</h1>
+  <section class="pane" id="pane-measure" data-title="Measurements">
     <div class="seg" id="seg-measure">
       <button class="on" data-show="conv-weight">Weight</button>
       <button data-show="conv-volume">Volume</button>
@@ -337,6 +378,31 @@ function toast(msg){
   toastTimer = setTimeout(()=>t.classList.remove("show"), 1400);
 }
 
+/* ⓧ clear button: wraps the input, returns sync() to call after programmatic changes */
+function addClear(input, onChange){
+  const wrap = document.createElement("div");
+  wrap.className = "clearwrap";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const b = document.createElement("button");
+  b.className = "clearbtn"; b.type = "button"; b.setAttribute("aria-label", "Clear");
+  b.innerHTML = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor" opacity=".5"/><path d="M7 7l6 6M13 7l-6 6" stroke="var(--card)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  b.addEventListener("pointerdown", e=>e.preventDefault());
+  b.addEventListener("click", ()=>{ input.value = ""; onChange(); input.focus(); });
+  wrap.appendChild(b);
+  const sync = () => { b.hidden = !input.value; };
+  input.addEventListener("input", sync);
+  sync();
+  return sync;
+}
+/* Select the whole value on tap so typing replaces it. iOS Safari ignores a
+   plain select() in the focus handler, so defer it past the tap. */
+function selectOnFocus(input){
+  input.addEventListener("focus", ()=>setTimeout(()=>{
+    try{ input.setSelectionRange(0, input.value.length); }catch(e){}
+  }, 0));
+}
+
 /* ---------- generic converter ----------
    cfg: {us:{tag,unit,short}, ca:{tag,unit,short}, toCA, toUS, line(dir),
          dir?: default direction, keys?: extra keys, e.g. ["±"] or ["+","×"],
@@ -392,13 +458,15 @@ function makeConverter(el, cfg){
     compute();
   }
   function compute(){
+    if(syncClear) syncClear();
     const n = parseNum(input.value);
     const out = !Number.isFinite(n) ? NaN : dir==="us2ca" ? cfg.toCA(n) : cfg.toUS(n);
     if(!Number.isFinite(out)){ result.innerHTML = "&nbsp;"; return; }
     result.textContent = fmt(out);
   }
   input.addEventListener("input", ()=>{ compute(); save(); });
-  input.addEventListener("focus", ()=>input.select());
+  selectOnFocus(input);
+  const syncClear = addClear(input, ()=>{ compute(); save(); });
   chips.addEventListener("click", e=>{
     const b = e.target.closest("button"); if(!b) return;
     input.value = b.dataset.v; compute(); save();
@@ -590,10 +658,12 @@ function renderTax(){
     html += `<div class="row total"><span>Combined rate</span><span>${(Math.round(combined*1000)/1000)}%</span></div>`;
   }
   out.innerHTML = html;
+  if(typeof syncTaxClear === "function") syncTaxClear();
 }
 provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
 $("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
-$("taxprice").addEventListener("focus", e=>e.target.select());
+selectOnFocus($("taxprice"));
+var syncTaxClear = addClear($("taxprice"), ()=>{ store.set("taxprice", ""); renderTax(); });
 /* one-of-n percentage picker, remembered across launches */
 function bindChoice(segId, attr, current, onPick){
   const btns = [...$(segId).querySelectorAll("button")];
@@ -617,6 +687,33 @@ document.addEventListener("visibilitychange", ()=>{
 });
 window.addEventListener("online", fetchRate);
 
+/* ---------- theme: Auto (follow iPhone) → Light → Dark ---------- */
+const THEMES = {
+  auto:  {label:"Auto", icon:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'},
+  light: {label:"Light", icon:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'},
+  dark:  {label:"Dark", icon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'}
+};
+const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+let theme = THEMES[store.get("theme")] ? store.get("theme") : "auto";
+function applyTheme(){
+  const root = document.documentElement;
+  if(theme==="auto") delete root.dataset.theme; else root.dataset.theme = theme;
+  // keep the status-bar / browser chrome color in step with the chosen theme
+  const dark = theme==="dark" || (theme==="auto" && darkMQ.matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content = dark ? "#0E0F13" : "#F6F6F8");
+  const btn = $("themebtn");
+  btn.innerHTML = `<svg viewBox="0 0 24 24">${THEMES[theme].icon}</svg>`;
+  btn.setAttribute("aria-label", `Theme: ${THEMES[theme].label}. Tap to change.`);
+}
+$("themebtn").addEventListener("click", ()=>{
+  theme = {auto:"light", light:"dark", dark:"auto"}[theme];
+  store.set("theme", theme);
+  applyTheme();
+  toast(theme==="auto" ? "Theme: Auto (follows iPhone)" : `Theme: ${THEMES[theme].label}`);
+});
+darkMQ.addEventListener && darkMQ.addEventListener("change", applyTheme);
+applyTheme();
+
 /* ---------- tabs & segments (remembered across launches) ---------- */
 function showTab(id){
   const btn = document.querySelector(`nav button[data-pane="${id}"]`);
@@ -626,6 +723,7 @@ function showTab(id){
     b.setAttribute("aria-current", b===btn ? "page" : "false");
   });
   document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("active", p.id===id));
+  $("pagetitle").textContent = $(id).dataset.title;
   document.querySelector("main").scrollTop = 0;
   store.set("tab", id);
 }
