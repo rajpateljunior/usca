@@ -1,6 +1,8 @@
 # US→CA
 
-A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD→CAD rate (ECB via Frankfurter, no API key), plus distance, speed, temperature, fuel, weight, volume, length, and provincial sales tax for all 13 provinces and territories. Works offline after first load.
+A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD→CAD rate (ECB via Frankfurter, no API key), plus distance, speed, temperature, fuel volume, **gas price ($/L ↔ $/gal)**, fuel economy, weight, volume, length, and provincial sales tax with an optional tip for all 13 provinces and territories. Works offline after first load.
+
+Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure.
 
 ## Deploy to GitHub Pages (from your laptop)
 
@@ -36,9 +38,9 @@ git commit -m "describe your change"
 git push
 ```
 
-Pages redeploys automatically in about a minute. (If an update doesn't appear on your phone, the service worker may be serving the cached version — close and reopen the app, or bump `usca-v1` to `usca-v2` in `sw.js` to force a refresh.)
+Pages redeploys automatically in about a minute. The service worker loads the page network-first (falling back to the cached copy when offline or after 3 s), so the next launch after a deploy gets the new version. If the app was left open in the background, it shows a "New version available — tap to reload" bar when you return to it. No cache-name bump is needed for normal edits; bump `usca-v3` in `sw.js` only when you change the list of cached files.
 
 ## Notes
 
-- **Currency**: fetched from `api.frankfurter.app` on each open; last successful rate is saved locally as an offline fallback, with the date shown so you know how fresh it is.
+- **Currency**: fetched from Frankfurter (`api.frankfurter.dev`, falling back to `api.frankfurter.app`) on open, again when the app returns from the background after 15+ minutes, and when the connection comes back. Requests time out after 6 s. The last successful rate is saved locally as an offline fallback, with the date shown so you know how fresh it is. This is the mid-market ECB rate; card purchases usually cost ~3% more unless the card has no foreign-transaction fee.
 - **Tax rates** (2026): AB/NT/NU/YT 5% GST · SK 11% · BC/MB 12% · ON 13% · NS 14% (HST) · QC 14.975% · NB/NL/PE 15% (HST). Hardcoded — update in `index.html` (`PROVINCES` array) if rates change.

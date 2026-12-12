@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>US→CA</title>
 <meta name="description" content="US to Canada travel conversions: currency, distance, temperature, fuel, and more.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -36,6 +36,7 @@ body{
   display:flex; flex-direction:column;
   -webkit-text-size-adjust:100%;
   overscroll-behavior:none;
+  touch-action:manipulation; /* pinch-zoom allowed, double-tap zoom off */
 }
 main{
   flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
@@ -76,6 +77,39 @@ h1{
   font-variant-numeric:tabular-nums; caret-color:var(--text);
 }
 .card input::placeholder{color:var(--line)}
+.fromrow{display:flex; align-items:center; gap:10px}
+.fromrow input{flex:1; min-width:0}
+.key{
+  flex:none; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
+  background:var(--seg); color:var(--text); font:inherit; font-size:20px; font-weight:600;
+}
+.key:active{transform:scale(.94)}
+.field.fromrow .key{height:48px}
+.feerow{display:flex; align-items:center; gap:12px; margin-top:14px}
+.feerow > span{font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap}
+.feerow .seg{flex:1; margin:0}
+.updatebar{
+  position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 64px);
+  max-width:448px; margin:0 auto; border:0; border-radius:14px;
+  background:var(--us); color:#fff; font:inherit; font-size:15px; font-weight:600;
+  padding:14px 16px; box-shadow:0 4px 16px rgba(0,0,0,.18);
+}
+@media (prefers-color-scheme: dark){ .updatebar{color:#0E0F13} }
+.chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px}
+.chips button{
+  border:1px solid var(--line); background:var(--card); color:var(--text);
+  font:inherit; font-size:14px; font-weight:600; padding:6px 13px; border-radius:999px;
+  min-height:34px; font-variant-numeric:tabular-nums;
+}
+.chips button:active{background:var(--seg)}
+.result{cursor:copy; -webkit-user-select:none; user-select:none}
+.toast{
+  position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 72px);
+  transform:translate(-50%,8px); opacity:0; pointer-events:none;
+  background:var(--text); color:var(--bg); font-size:14px; font-weight:600;
+  padding:8px 14px; border-radius:999px; transition:opacity .15s, transform .15s;
+}
+.toast.show{opacity:1; transform:translate(-50%,0)}
 .card .result{
   font-size:40px; font-weight:700; font-variant-numeric:tabular-nums;
   min-height:48px; word-break:break-all;
@@ -148,16 +182,30 @@ nav button.on{color:var(--ca)}
   <section class="pane active" id="pane-currency">
     <h1>Currency</h1>
     <div id="conv-currency"></div>
+    <div class="feerow">
+      <span>Card FX fee</span>
+      <div class="seg" id="feeseg" role="group" aria-label="Card foreign transaction fee">
+        <button class="on" data-fee="0">None</button>
+        <button data-fee="2.5">2.5%</button>
+        <button data-fee="3">3%</button>
+      </div>
+    </div>
     <div class="section">
       <h2>Sales tax by province</h2>
       <div class="field selectwrap">
         <select id="province" aria-label="Province or territory"></select>
       </div>
-      <div class="field">
-        <input id="taxprice" type="text" inputmode="decimal" placeholder="Shelf price (CAD)" aria-label="Shelf price in Canadian dollars">
+      <div class="field fromrow" id="taxfield">
+        <input id="taxprice" type="text" inputmode="decimal" placeholder="Shelf price (CAD)" aria-label="Shelf price in Canadian dollars" autocomplete="off">
+      </div>
+      <div class="seg" id="tipseg" role="group" aria-label="Tip">
+        <button class="on" data-tip="0">No tip</button>
+        <button data-tip="15">15%</button>
+        <button data-tip="18">18%</button>
+        <button data-tip="20">20%</button>
       </div>
       <div class="taxout" id="taxout"></div>
-      <p class="note">Prices on shelves never include tax — it's added at checkout.</p>
+      <p class="note">Shelf prices never include tax — it's added at checkout. Tips (restaurants, bars, taxis: 15–20% is standard) are shown on the pre-tax amount.</p>
     </div>
   </section>
 
@@ -183,9 +231,11 @@ nav button.on{color:var(--ca)}
     <h1>Fuel</h1>
     <div class="seg" id="seg-fuel">
       <button class="on" data-show="conv-gas">Volume</button>
+      <button data-show="conv-price">Price</button>
       <button data-show="conv-econ">Economy</button>
     </div>
     <div id="conv-gas"></div>
+    <div id="conv-price" hidden></div>
     <div id="conv-econ" hidden></div>
   </section>
 
@@ -225,6 +275,8 @@ nav button.on{color:var(--ca)}
     Measure
   </button>
 </nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button class="updatebar" id="updatebar" hidden>New version available — tap to reload</button>
 
 <script>
 /* ---------- helpers ---------- */
@@ -232,38 +284,98 @@ const $ = id => document.getElementById(id);
 const fmt = n => Number.isFinite(n)
   ? n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})
   : "";
-const parseNum = s => {
-  const n = parseFloat(String(s).replace(/,/g,""));
-  return Number.isFinite(n) ? n : NaN;
-};
+/* Parses a number or simple arithmetic: "12.99×3", "45+18", "1,299.50".
+   A trailing operator is ignored so results stay visible while typing. */
+function parseNum(str){
+  const s = String(str).replace(/[,\s]/g,"").replace(/[×xX*]/g,"*").replace(/÷/g,"/").replace(/[-+*/.]+$/,"");
+  if(!s) return NaN;
+  const toks = s.match(/\d*\.?\d+|\d+\.|[-+*/]/g);
+  if(!toks || toks.join("")!==s) return NaN;
+  let i = 0;
+  const num = () => {
+    let sign = 1;
+    while(toks[i]==="-" || toks[i]==="+"){ if(toks[i]==="-") sign = -sign; i++; }
+    const n = parseFloat(toks[i++]);
+    return Number.isFinite(n) ? sign*n : NaN;
+  };
+  const term = () => {
+    let v = num();
+    while(toks[i]==="*" || toks[i]==="/"){ const op = toks[i++], r = num(); v = op==="*" ? v*r : v/r; }
+    return v;
+  };
+  let v = term();
+  while(toks[i]==="+" || toks[i]==="-"){ const op = toks[i++], r = term(); v = op==="+" ? v+r : v-r; }
+  return i===toks.length && Number.isFinite(v) ? v : NaN;
+}
+/* Extra keys beside an input, since the iOS decimal keypad has only digits and ".".
+   "±" negates; "+" and "×" append an operator (replacing a trailing one). */
+function addKeys(input, row, keys, onChange){
+  keys.forEach(k=>{
+    const b = document.createElement("button");
+    b.className = "key"; b.type = "button"; b.textContent = k;
+    b.setAttribute("aria-label", {"±":"Toggle negative","+":"Plus","×":"Times"}[k]);
+    // keep focus (and the keyboard) on the input
+    b.addEventListener("pointerdown", e=>e.preventDefault());
+    b.addEventListener("click", ()=>{
+      const v = input.value.trim();
+      if(k==="±") input.value = v.startsWith("-") ? v.slice(1) : "-" + v;
+      else if(v) input.value = v.replace(/[-+×*/÷]+$/,"") + k;
+      onChange();
+    });
+    row.appendChild(b);
+  });
+}
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
 };
+let toastTimer;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 1400);
+}
 
-/* ---------- generic converter ---------- */
-/* cfg: {us:{tag,unit}, ca:{tag,unit}, toCA:fn, toUS:fn, line:fn(dir)->string} */
+/* ---------- generic converter ----------
+   cfg: {us:{tag,unit,short}, ca:{tag,unit,short}, toCA, toUS, line(dir),
+         dir?: default direction, keys?: extra keys, e.g. ["±"] or ["+","×"],
+         presets?: {us:[…], ca:[…]} quick-fill values for each "from" side} */
 function makeConverter(el, cfg){
-  el.className = "conv us2ca";
+  const key = "conv:" + el.id;
   el.innerHTML = `
     <div class="card from">
       <div class="tag"></div>
-      <input type="text" inputmode="decimal" placeholder="0" aria-label="Amount to convert">
+      <div class="fromrow">
+        <input type="text" inputmode="decimal" placeholder="0" aria-label="Amount to convert" autocomplete="off">
+      </div>
     </div>
     <div class="swapline">
       <button class="swap" aria-label="Swap direction">⇅</button>
     </div>
     <div class="card to">
       <div class="tag"></div>
-      <div class="result">&nbsp;</div>
+      <div class="result" aria-live="polite" title="Tap to copy">&nbsp;</div>
     </div>
+    <div class="chips"></div>
     <div class="rateline"></div>`;
   const input = el.querySelector("input");
   const result = el.querySelector(".result");
   const fromTag = el.querySelector(".from .tag");
   const toTag = el.querySelector(".to .tag");
+  const chips = el.querySelector(".chips");
   const rateline = el.querySelector(".rateline");
-  let dir = "us2ca";
+  let dir = cfg.dir || "us2ca";
+
+  const saved = store.get(key);
+  if(saved){
+    try{
+      const s = JSON.parse(saved);
+      if(s.dir==="us2ca" || s.dir==="ca2us") dir = s.dir;
+      if(typeof s.v==="string") input.value = s.v;
+    }catch(e){}
+  }
+  const save = () => store.set(key, JSON.stringify({dir, v:input.value}));
 
   function render(){
     el.className = "conv " + dir;
@@ -272,104 +384,160 @@ function makeConverter(el, cfg){
     fromTag.textContent = `${f.tag} · ${f.unit}`;
     toTag.textContent = `${t.tag} · ${t.unit}`;
     rateline.textContent = cfg.line(dir);
+    const list = cfg.presets && cfg.presets[dir==="us2ca" ? "us" : "ca"];
+    chips.hidden = !list;
+    chips.innerHTML = list
+      ? list.map(v=>`<button data-v="${v}">${f.pre||""}${v}${f.short||""}</button>`).join("")
+      : "";
     compute();
   }
   function compute(){
     const n = parseNum(input.value);
-    if(!Number.isFinite(n)){ result.innerHTML = "&nbsp;"; return; }
-    const out = dir==="us2ca" ? cfg.toCA(n) : cfg.toUS(n);
+    const out = !Number.isFinite(n) ? NaN : dir==="us2ca" ? cfg.toCA(n) : cfg.toUS(n);
+    if(!Number.isFinite(out)){ result.innerHTML = "&nbsp;"; return; }
     result.textContent = fmt(out);
   }
-  input.addEventListener("input", compute);
+  input.addEventListener("input", ()=>{ compute(); save(); });
+  input.addEventListener("focus", ()=>input.select());
+  chips.addEventListener("click", e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    input.value = b.dataset.v; compute(); save();
+  });
+  if(cfg.keys) addKeys(input, el.querySelector(".fromrow"), cfg.keys, ()=>{ compute(); save(); });
+  result.addEventListener("click", ()=>{
+    const txt = result.textContent.trim();
+    if(!txt || !navigator.clipboard) return;
+    navigator.clipboard.writeText(txt.replace(/,/g,"")).then(()=>toast("Copied " + txt), ()=>{});
+  });
   el.querySelector(".swap").addEventListener("click", ()=>{
     dir = dir==="us2ca" ? "ca2us" : "us2ca";
-    render();
-    input.focus();
+    render(); save();
   });
   render();
   return { refresh: render };
 }
 
 const linear = k => ({ toCA: n=>n*k, toUS: n=>n/k });
+const L_PER_GAL = 3.78541;
 
 /* ---------- currency (live) ---------- */
-let usdCad = 1.42, rateDate = null, rateLive = false;
+let usdCad = 1.38, rateDate = null, rateLive = false, lastFetch = 0;
+let feePct = Number(store.get("fee")) || 0;
+// CAD you effectively get per USD once the card's foreign-transaction fee is applied
+const effRate = () => usdCad / (1 + feePct/100);
 const cached = store.get("usdcad");
 if(cached){
-  try{ const c = JSON.parse(cached); usdCad = c.rate; rateDate = c.date; }catch(e){}
+  try{ const c = JSON.parse(cached); if(c.rate > 0){ usdCad = c.rate; rateDate = c.date; } }catch(e){}
 }
+const rateSource = () => rateLive ? `ECB rate · ${rateDate}`
+  : rateDate ? `saved rate from ${rateDate} — offline`
+  : `estimate — connect to update`;
+
 const currencyConv = makeConverter($("conv-currency"), {
-  us:{tag:"US", unit:"USD"}, ca:{tag:"Canada", unit:"CAD"},
-  toCA: n=>n*usdCad, toUS: n=>n/usdCad,
+  us:{tag:"US", unit:"USD", pre:"$"}, ca:{tag:"Canada", unit:"CAD", pre:"$"},
+  toCA: n=>n*effRate(), toUS: n=>n/effRate(), keys:["+","×"],
+  presets: {us:[5,10,20,50,100], ca:[5,10,20,50,100]},
   line: dir => {
-    const r = dir==="us2ca"
+    let r = dir==="us2ca"
       ? `1 USD = ${usdCad.toFixed(4)} CAD`
       : `1 CAD = ${(1/usdCad).toFixed(4)} USD`;
-    const src = rateLive ? `ECB rate · updated ${rateDate}`
-      : rateDate ? `saved rate from ${rateDate} — offline`
-      : `estimate — connect to update`;
-    return `${r} · ${src}`;
+    if(feePct) r += dir==="us2ca"
+      ? ` (${effRate().toFixed(4)} after ${feePct}% fee)`
+      : ` (${(1/effRate()).toFixed(4)} with ${feePct}% fee)`;
+    return `${r} · ${rateSource()}`;
   }
 });
-fetch("https://api.frankfurter.app/latest?from=USD&to=CAD")
-  .then(r=>r.json())
-  .then(d=>{
-    if(d && d.rates && d.rates.CAD){
-      usdCad = d.rates.CAD; rateDate = d.date; rateLive = true;
-      store.set("usdcad", JSON.stringify({rate:usdCad, date:rateDate}));
-      currencyConv.refresh();
-      renderTax();
-    }
-  })
-  .catch(()=>{ currencyConv.refresh(); });
 
 /* ---------- other converters ---------- */
 makeConverter($("conv-dist"), {
-  us:{tag:"US", unit:"miles"}, ca:{tag:"Canada", unit:"km"},
+  us:{tag:"US", unit:"miles", short:" mi"}, ca:{tag:"Canada", unit:"km", short:" km"},
   ...linear(1.60934),
-  line: d => d==="us2ca" ? "1 mi = 1.609 km" : "1 km = 0.621 mi"
+  presets: {us:[1,5,10,50,100], ca:[1,5,10,50,100]},
+  line: d => d==="us2ca" ? "1 mi = 1.609 km" : "1 km = 0.621 mi · quick: km × 0.6"
 });
 makeConverter($("conv-speed"), {
   us:{tag:"US", unit:"mph"}, ca:{tag:"Canada", unit:"km/h"},
-  ...linear(1.60934),
+  ...linear(1.60934), dir:"ca2us",
+  presets: {us:[25,35,55,65,75], ca:[30,50,80,100,110]},
   line: d => d==="us2ca"
-    ? "1 mph = 1.609 km/h · hwy limits: 100–110 km/h ≈ 62–68 mph"
-    : "1 km/h = 0.621 mph"
+    ? "1 mph = 1.609 km/h"
+    : "1 km/h = 0.621 mph · city 50 · rural 80 · highway 100–110 km/h"
 });
 makeConverter($("conv-temp"), {
-  us:{tag:"US", unit:"°F"}, ca:{tag:"Canada", unit:"°C"},
-  toCA: f=>(f-32)*5/9, toUS: c=>c*9/5+32,
-  line: d => d==="us2ca" ? "°C = (°F − 32) × 5⁄9 · 32 °F = 0 °C" : "°F = °C × 9⁄5 + 32 · 0 °C = 32 °F"
+  us:{tag:"US", unit:"°F", short:"°"}, ca:{tag:"Canada", unit:"°C", short:"°"},
+  toCA: f=>(f-32)*5/9, toUS: c=>c*9/5+32, dir:"ca2us", keys:["±"],
+  presets: {us:[0,32,50,70,90], ca:[-20,-10,0,15,25]},
+  line: d => d==="us2ca" ? "°C = (°F − 32) × 5⁄9 · 32 °F = 0 °C" : "°F = °C × 9⁄5 + 32 · quick: double it, add 30"
 });
 makeConverter($("conv-gas"), {
-  us:{tag:"US", unit:"gallons"}, ca:{tag:"Canada", unit:"liters"},
-  ...linear(3.78541),
+  us:{tag:"US", unit:"gallons", short:" gal"}, ca:{tag:"Canada", unit:"liters", short:" L"},
+  ...linear(L_PER_GAL),
+  presets: {us:[5,10,15], ca:[20,40,60]},
   line: d => d==="us2ca" ? "1 US gal = 3.785 L · pumps price per liter" : "1 L = 0.264 US gal"
+});
+const fuelPriceConv = makeConverter($("conv-price"), {
+  us:{tag:"US", unit:"USD / gallon", pre:"$"}, ca:{tag:"Canada", unit:"CAD / liter", pre:"$"},
+  toCA: p=>p*effRate()/L_PER_GAL, toUS: p=>p*L_PER_GAL/effRate(), dir:"ca2us",
+  presets: {us:[3,3.5,4,4.5,5], ca:[1.4,1.5,1.6,1.7,1.8]},
+  line: () => `Pump shows ¢/L: 159.9 = $1.599 · ${rateSource()}${feePct ? ` · incl. ${feePct}% card fee` : ""}`
 });
 makeConverter($("conv-econ"), {
   us:{tag:"US", unit:"MPG"}, ca:{tag:"Canada", unit:"L/100 km"},
   toCA: mpg=>235.215/mpg, toUS: l=>235.215/l,
+  presets: {us:[20,25,30,40], ca:[6,8,10,12]},
   line: () => "L/100 km = 235.215 ÷ MPG · inverse scale — lower L/100 km is better"
 });
 makeConverter($("conv-weight"), {
-  us:{tag:"US", unit:"pounds"}, ca:{tag:"Canada", unit:"kg"},
+  us:{tag:"US", unit:"pounds", short:" lb"}, ca:{tag:"Canada", unit:"kg", short:" kg"},
   ...linear(0.453592),
-  line: d => d==="us2ca" ? "1 lb = 0.4536 kg" : "1 kg = 2.2046 lb"
+  presets: {us:[1,5,50,150], ca:[0.5,1,23,32]},
+  line: d => d==="us2ca" ? "1 lb = 0.4536 kg" : "1 kg = 2.2046 lb · checked bag limits: 23 kg / 32 kg"
 });
 makeConverter($("conv-volume"), {
-  us:{tag:"US", unit:"cups"}, ca:{tag:"Canada", unit:"mL"},
+  us:{tag:"US", unit:"cups"}, ca:{tag:"Canada", unit:"mL", short:" mL"},
   ...linear(236.588),
+  presets: {us:[0.25,0.5,1,2,4], ca:[250,355,500,750,1000]},
   line: d => d==="us2ca"
     ? "1 US cup = 236.6 mL · 1 qt = 0.946 L · 1 gal = 3.785 L"
-    : "1 L = 4.227 US cups"
+    : "1 L = 4.227 US cups · 355 mL = 12 fl oz can"
 });
 makeConverter($("conv-length"), {
-  us:{tag:"US", unit:"inches"}, ca:{tag:"Canada", unit:"cm"},
+  us:{tag:"US", unit:"inches", short:"″"}, ca:{tag:"Canada", unit:"cm", short:" cm"},
   ...linear(2.54),
-  line: d => d==="us2ca" ? "1 in = 2.54 cm · 1 ft = 30.48 cm" : "1 cm = 0.394 in"
+  presets: {us:[1,6,12,36], ca:[1,10,30,100]},
+  line: d => d==="us2ca" ? "1 in = 2.54 cm · 1 ft = 30.48 cm" : "1 cm = 0.394 in · 1 m = 3.281 ft"
 });
 
-/* ---------- provincial sales tax ---------- */
+/* ---------- live-rate fetch ---------- */
+function refreshRateDeps(){ currencyConv.refresh(); fuelPriceConv.refresh(); renderTax(); }
+const RATE_URLS = [
+  "https://api.frankfurter.dev/v1/latest?base=USD&symbols=CAD",
+  "https://api.frankfurter.app/latest?from=USD&to=CAD"
+];
+async function fetchRate(){
+  lastFetch = Date.now();
+  for(const url of RATE_URLS){
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), 6000);
+    try{
+      const r = await fetch(url, {signal:ctrl.signal, cache:"no-store"});
+      if(!r.ok) continue;
+      const d = await r.json();
+      const rate = d && d.rates && d.rates.CAD;
+      if(rate > 0){
+        usdCad = rate; rateDate = d.date; rateLive = true;
+        store.set("usdcad", JSON.stringify({rate, date:rateDate}));
+        refreshRateDeps();
+        return;
+      }
+    }catch(e){
+    }finally{ clearTimeout(timer); }
+  }
+  rateLive = false;
+  refreshRateDeps();
+}
+
+/* ---------- provincial sales tax + tip ---------- */
 const PROVINCES = [
   {name:"Alberta",                    parts:[["GST",5]]},
   {name:"British Columbia",           parts:[["GST",5],["PST",7]]},
@@ -391,7 +559,11 @@ PROVINCES.forEach((p,i)=>{
   o.value = i; o.textContent = p.name;
   provSel.appendChild(o);
 });
-provSel.value = 8; // Ontario default — most-visited
+const savedProv = store.get("province");
+provSel.value = savedProv !== null && PROVINCES[savedProv] ? savedProv : 8; // Ontario default — most-visited
+$("taxprice").value = store.get("taxprice") || "";
+let tipPct = Number(store.get("tip")) || 0;
+addKeys($("taxprice"), $("taxfield"), ["+","×"], ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 
 function renderTax(){
   const p = PROVINCES[provSel.value];
@@ -405,11 +577,12 @@ function renderTax(){
       const amt = price*rate/100; tax += amt;
       html += `<div class="row"><span>${label} ${rate}%</span><span>$${fmt(amt)}</span></div>`;
     });
-    const total = price+tax;
-    html += `<div class="row total"><span>Total at register</span><span>$${fmt(total)} CAD</span></div>`;
-    if(rateLive || rateDate){
-      html += `<div class="row"><span>≈ in USD</span><span>$${fmt(total/usdCad)}</span></div>`;
-    }
+    const tip = price*tipPct/100;
+    if(tipPct) html += `<div class="row"><span>Tip ${tipPct}% (pre-tax)</span><span>$${fmt(tip)}</span></div>`;
+    const total = price+tax+tip;
+    html += `<div class="row total"><span>${tipPct ? "Total with tip" : "Total at register"}</span><span>$${fmt(total)} CAD</span></div>`;
+    const usdLabel = `≈ in USD${feePct ? ` incl. ${feePct}% fee` : ""}${rateLive||rateDate ? "" : " (est.)"}`;
+    html += `<div class="row"><span>${usdLabel}</span><span>$${fmt(total/effRate())}</span></div>`;
   } else {
     p.parts.forEach(([label,rate])=>{
       html += `<div class="row"><span>${label}</span><span>${rate}%</span></div>`;
@@ -418,36 +591,88 @@ function renderTax(){
   }
   out.innerHTML = html;
 }
-provSel.addEventListener("change", renderTax);
-$("taxprice").addEventListener("input", renderTax);
-renderTax();
-
-/* ---------- tabs & segments ---------- */
-document.querySelectorAll("nav button").forEach(btn=>{
-  btn.addEventListener("click", ()=>{
-    document.querySelectorAll("nav button").forEach(b=>b.classList.remove("on"));
-    document.querySelectorAll(".pane").forEach(p=>p.classList.remove("active"));
-    btn.classList.add("on");
-    $(btn.dataset.pane).classList.add("active");
-    document.querySelector("main").scrollTop = 0;
-  });
-});
-document.querySelectorAll(".seg").forEach(seg=>{
-  const btns = [...seg.querySelectorAll("button")];
-  btns.forEach(btn=>{
-    btn.addEventListener("click", ()=>{
-      btns.forEach(b=>{
-        b.classList.toggle("on", b===btn);
-        $(b.dataset.show).hidden = (b!==btn);
-      });
+provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
+$("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
+$("taxprice").addEventListener("focus", e=>e.target.select());
+/* one-of-n percentage picker, remembered across launches */
+function bindChoice(segId, attr, current, onPick){
+  const btns = [...$(segId).querySelectorAll("button")];
+  btns.forEach(b=>{
+    b.classList.toggle("on", Number(b.dataset[attr])===current);
+    b.addEventListener("click", ()=>{
+      btns.forEach(x=>x.classList.toggle("on", x===b));
+      onPick(Number(b.dataset[attr]));
     });
   });
+}
+bindChoice("tipseg", "tip", tipPct, v=>{ tipPct = v; store.set("tip", v); renderTax(); });
+bindChoice("feeseg", "fee", feePct, v=>{ feePct = v; store.set("fee", v); refreshRateDeps(); });
+renderTax();
+fetchRate();
+// iOS home-screen apps resume rather than reload: refresh a stale rate on return.
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState!=="visible") return;
+  if(Date.now()-lastFetch > 15*60*1000) fetchRate();
+  if(Date.now()-lastCheck > 15*60*1000) checkForUpdate();
+});
+window.addEventListener("online", fetchRate);
+
+/* ---------- tabs & segments (remembered across launches) ---------- */
+function showTab(id){
+  const btn = document.querySelector(`nav button[data-pane="${id}"]`);
+  if(!btn) return;
+  document.querySelectorAll("nav button").forEach(b=>{
+    b.classList.toggle("on", b===btn);
+    b.setAttribute("aria-current", b===btn ? "page" : "false");
+  });
+  document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("active", p.id===id));
+  document.querySelector("main").scrollTop = 0;
+  store.set("tab", id);
+}
+document.querySelectorAll("nav button").forEach(btn=>{
+  btn.addEventListener("click", ()=>showTab(btn.dataset.pane));
+});
+showTab(store.get("tab") || "pane-currency");
+
+document.querySelectorAll(".seg").forEach(seg=>{
+  const btns = [...seg.querySelectorAll("button[data-show]")];
+  if(!btns.length) return;
+  const pick = btn => {
+    btns.forEach(b=>{
+      b.classList.toggle("on", b===btn);
+      $(b.dataset.show).hidden = (b!==btn);
+    });
+    store.set("seg:"+seg.id, btn.dataset.show);
+  };
+  btns.forEach(btn=>btn.addEventListener("click", ()=>pick(btn)));
+  const saved = btns.find(b=>b.dataset.show===store.get("seg:"+seg.id));
+  if(saved) pick(saved);
 });
 
-/* ---------- service worker ---------- */
+/* ---------- service worker & updates ----------
+   Cold launches already get the latest page (the service worker is network-first
+   for it). This covers an app left open in the background, which iOS resumes
+   without reloading: compare the deployed page's ETag with the one at launch. */
+let swReg = null, baseTag = null, lastCheck = 0;
 if("serviceWorker" in navigator){
-  try{ navigator.serviceWorker.register("./sw.js"); }catch(e){}
+  navigator.serviceWorker.register("./sw.js").then(r=>{ swReg = r; }).catch(()=>{});
 }
+async function pageTag(){
+  try{
+    const r = await fetch("./index.html?check=" + Date.now(), {method:"HEAD", cache:"no-store"});
+    return r.ok ? (r.headers.get("etag") || r.headers.get("last-modified")) : null;
+  }catch(e){ return null; }
+}
+async function checkForUpdate(){
+  lastCheck = Date.now();
+  if(swReg) swReg.update().catch(()=>{});
+  const tag = await pageTag();
+  if(!tag) return;
+  if(!baseTag){ baseTag = tag; return; }
+  if(tag !== baseTag) $("updatebar").hidden = false;
+}
+$("updatebar").addEventListener("click", ()=>location.reload());
+checkForUpdate();
 </script>
 </body>
 </html>
