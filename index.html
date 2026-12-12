@@ -97,6 +97,16 @@ h1{
 .card input::placeholder{color:var(--line)}
 .fromrow{display:flex; align-items:center; gap:10px}
 .fromrow input{flex:1; min-width:0}
+/* ⓧ clear button inside an input; shown only when the field has text */
+.clearwrap{position:relative; flex:1; min-width:0; display:flex}
+.clearwrap input{flex:1; min-width:0; padding-right:40px}
+.clearbtn{
+  position:absolute; right:2px; top:50%; transform:translateY(-50%);
+  width:36px; height:36px; border:0; background:transparent; color:var(--muted);
+  display:flex; align-items:center; justify-content:center;
+}
+.clearbtn[hidden]{display:none}
+.clearbtn svg{width:20px; height:20px}
 .key{
   flex:none; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
   background:var(--seg); color:var(--text); font:inherit; font-size:20px; font-weight:600;
@@ -368,6 +378,31 @@ function toast(msg){
   toastTimer = setTimeout(()=>t.classList.remove("show"), 1400);
 }
 
+/* ⓧ clear button: wraps the input, returns sync() to call after programmatic changes */
+function addClear(input, onChange){
+  const wrap = document.createElement("div");
+  wrap.className = "clearwrap";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const b = document.createElement("button");
+  b.className = "clearbtn"; b.type = "button"; b.setAttribute("aria-label", "Clear");
+  b.innerHTML = '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="currentColor" opacity=".5"/><path d="M7 7l6 6M13 7l-6 6" stroke="var(--card)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  b.addEventListener("pointerdown", e=>e.preventDefault());
+  b.addEventListener("click", ()=>{ input.value = ""; onChange(); input.focus(); });
+  wrap.appendChild(b);
+  const sync = () => { b.hidden = !input.value; };
+  input.addEventListener("input", sync);
+  sync();
+  return sync;
+}
+/* Select the whole value on tap so typing replaces it. iOS Safari ignores a
+   plain select() in the focus handler, so defer it past the tap. */
+function selectOnFocus(input){
+  input.addEventListener("focus", ()=>setTimeout(()=>{
+    try{ input.setSelectionRange(0, input.value.length); }catch(e){}
+  }, 0));
+}
+
 /* ---------- generic converter ----------
    cfg: {us:{tag,unit,short}, ca:{tag,unit,short}, toCA, toUS, line(dir),
          dir?: default direction, keys?: extra keys, e.g. ["±"] or ["+","×"],
@@ -423,13 +458,15 @@ function makeConverter(el, cfg){
     compute();
   }
   function compute(){
+    if(syncClear) syncClear();
     const n = parseNum(input.value);
     const out = !Number.isFinite(n) ? NaN : dir==="us2ca" ? cfg.toCA(n) : cfg.toUS(n);
     if(!Number.isFinite(out)){ result.innerHTML = "&nbsp;"; return; }
     result.textContent = fmt(out);
   }
   input.addEventListener("input", ()=>{ compute(); save(); });
-  input.addEventListener("focus", ()=>input.select());
+  selectOnFocus(input);
+  const syncClear = addClear(input, ()=>{ compute(); save(); });
   chips.addEventListener("click", e=>{
     const b = e.target.closest("button"); if(!b) return;
     input.value = b.dataset.v; compute(); save();
@@ -621,10 +658,12 @@ function renderTax(){
     html += `<div class="row total"><span>Combined rate</span><span>${(Math.round(combined*1000)/1000)}%</span></div>`;
   }
   out.innerHTML = html;
+  if(typeof syncTaxClear === "function") syncTaxClear();
 }
 provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
 $("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
-$("taxprice").addEventListener("focus", e=>e.target.select());
+selectOnFocus($("taxprice"));
+var syncTaxClear = addClear($("taxprice"), ()=>{ store.set("taxprice", ""); renderTax(); });
 /* one-of-n percentage picker, remembered across launches */
 function bindChoice(segId, attr, current, onPick){
   const btns = [...$(segId).querySelectorAll("button")];

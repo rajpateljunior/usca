@@ -10,6 +10,7 @@ iPhone-first PWA for US travelers in Canada. No build step, no dependencies: eve
 ## Conventions
 - Theme via CSS variables; dark values are defined twice (explicit `data-theme="dark"` and system-dark under `:root:not([data-theme="light"])`) — change both.
 - All persisted state goes through `store.get/set` (localStorage). Keys: `tab`, `seg:<id>`, `conv:<id>`, `province`, `taxprice`, `tip`, `fee`, `theme`, `usdcad`.
+- Inputs get `addClear` (ⓧ button; call the returned sync after programmatic value changes) and `selectOnFocus` (deferred `setSelectionRange`, since iOS ignores `select()` on focus).
 - `parseNum` accepts arithmetic (`12.99×3+4.50`); the iOS decimal keypad has only digits and ".", hence the ±, +, × keys (`addKeys`).
 - USD figures use `effRate()` (live rate minus the chosen card fee), not `usdCad` directly.
 - Currency: Frankfurter (`api.frankfurter.dev`, fallback `.app`), cached rate as offline fallback.
