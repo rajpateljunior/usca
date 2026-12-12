@@ -1,4 +1,4 @@
-const CACHE = "usca-v1";
+const CACHE = "usca-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -22,12 +22,23 @@ self.addEventListener("activate", e => {
   self.clients.claim();
 });
 
+// App shell: stale-while-revalidate. Serve the cached copy instantly (works
+// offline), and refresh the cache in the background so the next launch picks
+// up whatever was last deployed — no manual cache-name bump needed.
+// Cross-origin requests (the currency API) go straight to the network; the app
+// keeps its own saved-rate fallback.
 self.addEventListener("fetch", e => {
+  if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  // Currency API: always try network; the app has its own saved-rate fallback.
-  if (url.hostname.includes("frankfurter")) return;
-  // App shell: cache first, then network.
+  if (url.origin !== self.location.origin) return;
   e.respondWith(
-    caches.match(e.request).then(hit => hit || fetch(e.request))
+    caches.open(CACHE).then(async cache => {
+      const hit = await cache.match(e.request, { ignoreSearch: true });
+      const net = fetch(e.request)
+        .then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; })
+        .catch(() => hit);
+      if (hit) { e.waitUntil(net); return hit; }
+      return net;
+    })
   );
 });
