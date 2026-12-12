@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>US→CA</title>
 <meta name="description" content="US to Canada travel conversions: currency, distance, temperature, fuel, and more.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -36,6 +36,7 @@ body{
   display:flex; flex-direction:column;
   -webkit-text-size-adjust:100%;
   overscroll-behavior:none;
+  touch-action:manipulation; /* pinch-zoom allowed, double-tap zoom off */
 }
 main{
   flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch;
@@ -78,11 +79,22 @@ h1{
 .card input::placeholder{color:var(--line)}
 .fromrow{display:flex; align-items:center; gap:10px}
 .fromrow input{flex:1; min-width:0}
-.sign{
+.key{
   flex:none; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
   background:var(--seg); color:var(--text); font:inherit; font-size:20px; font-weight:600;
 }
-.sign:active{transform:scale(.94)}
+.key:active{transform:scale(.94)}
+.field.fromrow .key{height:48px}
+.feerow{display:flex; align-items:center; gap:12px; margin-top:14px}
+.feerow > span{font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap}
+.feerow .seg{flex:1; margin:0}
+.updatebar{
+  position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 64px);
+  max-width:448px; margin:0 auto; border:0; border-radius:14px;
+  background:var(--us); color:#fff; font:inherit; font-size:15px; font-weight:600;
+  padding:14px 16px; box-shadow:0 4px 16px rgba(0,0,0,.18);
+}
+@media (prefers-color-scheme: dark){ .updatebar{color:#0E0F13} }
 .chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px}
 .chips button{
   border:1px solid var(--line); background:var(--card); color:var(--text);
@@ -170,13 +182,21 @@ nav button.on{color:var(--ca)}
   <section class="pane active" id="pane-currency">
     <h1>Currency</h1>
     <div id="conv-currency"></div>
+    <div class="feerow">
+      <span>Card FX fee</span>
+      <div class="seg" id="feeseg" role="group" aria-label="Card foreign transaction fee">
+        <button class="on" data-fee="0">None</button>
+        <button data-fee="2.5">2.5%</button>
+        <button data-fee="3">3%</button>
+      </div>
+    </div>
     <div class="section">
       <h2>Sales tax by province</h2>
       <div class="field selectwrap">
         <select id="province" aria-label="Province or territory"></select>
       </div>
-      <div class="field">
-        <input id="taxprice" type="text" inputmode="decimal" placeholder="Shelf price (CAD)" aria-label="Shelf price in Canadian dollars">
+      <div class="field fromrow" id="taxfield">
+        <input id="taxprice" type="text" inputmode="decimal" placeholder="Shelf price (CAD)" aria-label="Shelf price in Canadian dollars" autocomplete="off">
       </div>
       <div class="seg" id="tipseg" role="group" aria-label="Tip">
         <button class="on" data-tip="0">No tip</button>
@@ -256,6 +276,7 @@ nav button.on{color:var(--ca)}
   </button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button class="updatebar" id="updatebar" hidden>New version available — tap to reload</button>
 
 <script>
 /* ---------- helpers ---------- */
@@ -263,10 +284,47 @@ const $ = id => document.getElementById(id);
 const fmt = n => Number.isFinite(n)
   ? n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})
   : "";
-const parseNum = s => {
-  const n = parseFloat(String(s).replace(/,/g,""));
-  return Number.isFinite(n) ? n : NaN;
-};
+/* Parses a number or simple arithmetic: "12.99×3", "45+18", "1,299.50".
+   A trailing operator is ignored so results stay visible while typing. */
+function parseNum(str){
+  const s = String(str).replace(/[,\s]/g,"").replace(/[×xX*]/g,"*").replace(/÷/g,"/").replace(/[-+*/.]+$/,"");
+  if(!s) return NaN;
+  const toks = s.match(/\d*\.?\d+|\d+\.|[-+*/]/g);
+  if(!toks || toks.join("")!==s) return NaN;
+  let i = 0;
+  const num = () => {
+    let sign = 1;
+    while(toks[i]==="-" || toks[i]==="+"){ if(toks[i]==="-") sign = -sign; i++; }
+    const n = parseFloat(toks[i++]);
+    return Number.isFinite(n) ? sign*n : NaN;
+  };
+  const term = () => {
+    let v = num();
+    while(toks[i]==="*" || toks[i]==="/"){ const op = toks[i++], r = num(); v = op==="*" ? v*r : v/r; }
+    return v;
+  };
+  let v = term();
+  while(toks[i]==="+" || toks[i]==="-"){ const op = toks[i++], r = term(); v = op==="+" ? v+r : v-r; }
+  return i===toks.length && Number.isFinite(v) ? v : NaN;
+}
+/* Extra keys beside an input, since the iOS decimal keypad has only digits and ".".
+   "±" negates; "+" and "×" append an operator (replacing a trailing one). */
+function addKeys(input, row, keys, onChange){
+  keys.forEach(k=>{
+    const b = document.createElement("button");
+    b.className = "key"; b.type = "button"; b.textContent = k;
+    b.setAttribute("aria-label", {"±":"Toggle negative","+":"Plus","×":"Times"}[k]);
+    // keep focus (and the keyboard) on the input
+    b.addEventListener("pointerdown", e=>e.preventDefault());
+    b.addEventListener("click", ()=>{
+      const v = input.value.trim();
+      if(k==="±") input.value = v.startsWith("-") ? v.slice(1) : "-" + v;
+      else if(v) input.value = v.replace(/[-+×*/÷]+$/,"") + k;
+      onChange();
+    });
+    row.appendChild(b);
+  });
+}
 const store = {
   get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
   set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
@@ -281,7 +339,7 @@ function toast(msg){
 
 /* ---------- generic converter ----------
    cfg: {us:{tag,unit,short}, ca:{tag,unit,short}, toCA, toUS, line(dir),
-         dir?: default direction, signed?: show ± key (iOS decimal pad has no minus),
+         dir?: default direction, keys?: extra keys, e.g. ["±"] or ["+","×"],
          presets?: {us:[…], ca:[…]} quick-fill values for each "from" side} */
 function makeConverter(el, cfg){
   const key = "conv:" + el.id;
@@ -290,7 +348,6 @@ function makeConverter(el, cfg){
       <div class="tag"></div>
       <div class="fromrow">
         <input type="text" inputmode="decimal" placeholder="0" aria-label="Amount to convert" autocomplete="off">
-        ${cfg.signed ? `<button class="sign" aria-label="Toggle negative">±</button>` : ""}
       </div>
     </div>
     <div class="swapline">
@@ -346,13 +403,7 @@ function makeConverter(el, cfg){
     const b = e.target.closest("button"); if(!b) return;
     input.value = b.dataset.v; compute(); save();
   });
-  if(cfg.signed){
-    el.querySelector(".sign").addEventListener("click", ()=>{
-      const v = input.value.trim();
-      input.value = v.startsWith("-") ? v.slice(1) : "-" + v;
-      compute(); save();
-    });
-  }
+  if(cfg.keys) addKeys(input, el.querySelector(".fromrow"), cfg.keys, ()=>{ compute(); save(); });
   result.addEventListener("click", ()=>{
     const txt = result.textContent.trim();
     if(!txt || !navigator.clipboard) return;
@@ -371,6 +422,9 @@ const L_PER_GAL = 3.78541;
 
 /* ---------- currency (live) ---------- */
 let usdCad = 1.38, rateDate = null, rateLive = false, lastFetch = 0;
+let feePct = Number(store.get("fee")) || 0;
+// CAD you effectively get per USD once the card's foreign-transaction fee is applied
+const effRate = () => usdCad / (1 + feePct/100);
 const cached = store.get("usdcad");
 if(cached){
   try{ const c = JSON.parse(cached); if(c.rate > 0){ usdCad = c.rate; rateDate = c.date; } }catch(e){}
@@ -381,13 +435,16 @@ const rateSource = () => rateLive ? `ECB rate · ${rateDate}`
 
 const currencyConv = makeConverter($("conv-currency"), {
   us:{tag:"US", unit:"USD", pre:"$"}, ca:{tag:"Canada", unit:"CAD", pre:"$"},
-  toCA: n=>n*usdCad, toUS: n=>n/usdCad,
+  toCA: n=>n*effRate(), toUS: n=>n/effRate(), keys:["+","×"],
   presets: {us:[5,10,20,50,100], ca:[5,10,20,50,100]},
   line: dir => {
-    const r = dir==="us2ca"
+    let r = dir==="us2ca"
       ? `1 USD = ${usdCad.toFixed(4)} CAD`
       : `1 CAD = ${(1/usdCad).toFixed(4)} USD`;
-    return `${r} · ${rateSource()} · cards usually add ~3% unless no-FX-fee`;
+    if(feePct) r += dir==="us2ca"
+      ? ` (${effRate().toFixed(4)} after ${feePct}% fee)`
+      : ` (${(1/effRate()).toFixed(4)} with ${feePct}% fee)`;
+    return `${r} · ${rateSource()}`;
   }
 });
 
@@ -408,7 +465,7 @@ makeConverter($("conv-speed"), {
 });
 makeConverter($("conv-temp"), {
   us:{tag:"US", unit:"°F", short:"°"}, ca:{tag:"Canada", unit:"°C", short:"°"},
-  toCA: f=>(f-32)*5/9, toUS: c=>c*9/5+32, dir:"ca2us", signed:true,
+  toCA: f=>(f-32)*5/9, toUS: c=>c*9/5+32, dir:"ca2us", keys:["±"],
   presets: {us:[0,32,50,70,90], ca:[-20,-10,0,15,25]},
   line: d => d==="us2ca" ? "°C = (°F − 32) × 5⁄9 · 32 °F = 0 °C" : "°F = °C × 9⁄5 + 32 · quick: double it, add 30"
 });
@@ -420,9 +477,9 @@ makeConverter($("conv-gas"), {
 });
 const fuelPriceConv = makeConverter($("conv-price"), {
   us:{tag:"US", unit:"USD / gallon", pre:"$"}, ca:{tag:"Canada", unit:"CAD / liter", pre:"$"},
-  toCA: p=>p*usdCad/L_PER_GAL, toUS: p=>p*L_PER_GAL/usdCad, dir:"ca2us",
+  toCA: p=>p*effRate()/L_PER_GAL, toUS: p=>p*L_PER_GAL/effRate(), dir:"ca2us",
   presets: {us:[3,3.5,4,4.5,5], ca:[1.4,1.5,1.6,1.7,1.8]},
-  line: () => `Pump shows ¢/L: 159.9 = $1.599 · ${rateSource()}`
+  line: () => `Pump shows ¢/L: 159.9 = $1.599 · ${rateSource()}${feePct ? ` · incl. ${feePct}% card fee` : ""}`
 });
 makeConverter($("conv-econ"), {
   us:{tag:"US", unit:"MPG"}, ca:{tag:"Canada", unit:"L/100 km"},
@@ -506,6 +563,7 @@ const savedProv = store.get("province");
 provSel.value = savedProv !== null && PROVINCES[savedProv] ? savedProv : 8; // Ontario default — most-visited
 $("taxprice").value = store.get("taxprice") || "";
 let tipPct = Number(store.get("tip")) || 0;
+addKeys($("taxprice"), $("taxfield"), ["+","×"], ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 
 function renderTax(){
   const p = PROVINCES[provSel.value];
@@ -523,7 +581,8 @@ function renderTax(){
     if(tipPct) html += `<div class="row"><span>Tip ${tipPct}% (pre-tax)</span><span>$${fmt(tip)}</span></div>`;
     const total = price+tax+tip;
     html += `<div class="row total"><span>${tipPct ? "Total with tip" : "Total at register"}</span><span>$${fmt(total)} CAD</span></div>`;
-    html += `<div class="row"><span>≈ in USD${rateLive||rateDate ? "" : " (est.)"}</span><span>$${fmt(total/usdCad)}</span></div>`;
+    const usdLabel = `≈ in USD${feePct ? ` incl. ${feePct}% fee` : ""}${rateLive||rateDate ? "" : " (est.)"}`;
+    html += `<div class="row"><span>${usdLabel}</span><span>$${fmt(total/effRate())}</span></div>`;
   } else {
     p.parts.forEach(([label,rate])=>{
       html += `<div class="row"><span>${label}</span><span>${rate}%</span></div>`;
@@ -535,20 +594,26 @@ function renderTax(){
 provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
 $("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 $("taxprice").addEventListener("focus", e=>e.target.select());
-document.querySelectorAll("#tipseg button").forEach(b=>{
-  b.classList.toggle("on", Number(b.dataset.tip)===tipPct);
-  b.addEventListener("click", ()=>{
-    tipPct = Number(b.dataset.tip);
-    store.set("tip", tipPct);
-    document.querySelectorAll("#tipseg button").forEach(x=>x.classList.toggle("on", x===b));
-    renderTax();
+/* one-of-n percentage picker, remembered across launches */
+function bindChoice(segId, attr, current, onPick){
+  const btns = [...$(segId).querySelectorAll("button")];
+  btns.forEach(b=>{
+    b.classList.toggle("on", Number(b.dataset[attr])===current);
+    b.addEventListener("click", ()=>{
+      btns.forEach(x=>x.classList.toggle("on", x===b));
+      onPick(Number(b.dataset[attr]));
+    });
   });
-});
+}
+bindChoice("tipseg", "tip", tipPct, v=>{ tipPct = v; store.set("tip", v); renderTax(); });
+bindChoice("feeseg", "fee", feePct, v=>{ feePct = v; store.set("fee", v); refreshRateDeps(); });
 renderTax();
 fetchRate();
 // iOS home-screen apps resume rather than reload: refresh a stale rate on return.
 document.addEventListener("visibilitychange", ()=>{
-  if(document.visibilityState==="visible" && Date.now()-lastFetch > 15*60*1000) fetchRate();
+  if(document.visibilityState!=="visible") return;
+  if(Date.now()-lastFetch > 15*60*1000) fetchRate();
+  if(Date.now()-lastCheck > 15*60*1000) checkForUpdate();
 });
 window.addEventListener("online", fetchRate);
 
@@ -584,10 +649,30 @@ document.querySelectorAll(".seg").forEach(seg=>{
   if(saved) pick(saved);
 });
 
-/* ---------- service worker ---------- */
+/* ---------- service worker & updates ----------
+   Cold launches already get the latest page (the service worker is network-first
+   for it). This covers an app left open in the background, which iOS resumes
+   without reloading: compare the deployed page's ETag with the one at launch. */
+let swReg = null, baseTag = null, lastCheck = 0;
 if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js").then(r=>{ swReg = r; }).catch(()=>{});
 }
+async function pageTag(){
+  try{
+    const r = await fetch("./index.html?check=" + Date.now(), {method:"HEAD", cache:"no-store"});
+    return r.ok ? (r.headers.get("etag") || r.headers.get("last-modified")) : null;
+  }catch(e){ return null; }
+}
+async function checkForUpdate(){
+  lastCheck = Date.now();
+  if(swReg) swReg.update().catch(()=>{});
+  const tag = await pageTag();
+  if(!tag) return;
+  if(!baseTag){ baseTag = tag; return; }
+  if(tag !== baseTag) $("updatebar").hidden = false;
+}
+$("updatebar").addEventListener("click", ()=>location.reload());
+checkForUpdate();
 </script>
 </body>
 </html>

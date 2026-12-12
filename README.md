@@ -2,7 +2,7 @@
 
 A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD→CAD rate (ECB via Frankfurter, no API key), plus distance, speed, temperature, fuel volume, **gas price ($/L ↔ $/gal)**, fuel economy, weight, volume, length, and provincial sales tax with an optional tip for all 13 provinces and territories. Works offline after first load.
 
-Quick-pick chips fill common values, tapping a result copies it, a ± key handles below-zero temperatures (the iPhone decimal keypad has no minus), and the last tab, direction, values, province, and tip are remembered between launches.
+Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure.
 
 ## Deploy to GitHub Pages (from your laptop)
 
@@ -38,7 +38,7 @@ git commit -m "describe your change"
 git push
 ```
 
-Pages redeploys automatically in about a minute. The service worker serves the cached app instantly and refreshes it in the background, so a deploy shows up on the **second** launch after it goes live. To force every installed copy to drop its cache immediately, bump `usca-v2` to `usca-v3` in `sw.js`.
+Pages redeploys automatically in about a minute. The service worker loads the page network-first (falling back to the cached copy when offline or after 3 s), so the next launch after a deploy gets the new version. If the app was left open in the background, it shows a "New version available — tap to reload" bar when you return to it. No cache-name bump is needed for normal edits; bump `usca-v3` in `sw.js` only when you change the list of cached files.
 
 ## Notes
 
