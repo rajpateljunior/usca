@@ -1,10 +1,10 @@
 # US→CA — notes for Claude
 
-iPhone-first PWA for US travelers in Canada. No build step, no dependencies: everything is in `index.html` (CSS, markup, one inline script). Hosted on GitHub Pages from `main` (root); merging to `main` is the deploy.
+iPhone-first PWA for US travelers in Canada. No build step, no dependencies: everything is in `index.html` (CSS, markup, one inline script). Hosted on GitHub Pages from `main` (root); merging to `main` is the deploy. On GitHub Free, Pages needs the repo to be **public**: making it private takes the site down (404), and Pages must be re-enabled afterwards.
 
 ## Files
 - `index.html` — the whole app. Converters are built with `makeConverter(el, cfg)`; see the comment above it for `cfg` fields (`presets`, `keys`, `dir`, …). Sales-tax rates live in the `PROVINCES` array.
-- `sw.js` — service worker. Page is network-first (3 s fallback to cache); icons/manifest stale-while-revalidate. Bump `CACHE` only when the `SHELL` file list changes.
+- `sw.js` — service worker. Page is network-first (falls back to cache after 3 s, offline, or on any non-2xx response); icons/manifest stale-while-revalidate. Bump `CACHE` only when the `SHELL` file list changes.
 - `manifest.webmanifest`, icons — home-screen install.
 
 ## Conventions
