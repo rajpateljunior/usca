@@ -201,6 +201,43 @@ select, .field input{
 }
 .taxout .row span:first-child{color:var(--muted)}
 .taxout .row.total span:first-child{color:var(--text)}
+#catseg button{font-size:13px}
+#alcfield label{font-size:15px; color:var(--muted); white-space:nowrap; padding-left:2px}
+[hidden]{display:none !important}
+.btn{
+  width:100%; min-height:48px; border:0; border-radius:12px; margin-top:12px;
+  background:var(--us); color:#fff; font:inherit; font-size:16px; font-weight:600;
+}
+.btn:disabled{background:var(--seg); color:var(--muted)}
+.btn:active:not(:disabled){opacity:.85}
+:root[data-theme="dark"] .btn:not(:disabled){color:#0E0F13}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .btn:not(:disabled){color:#0E0F13} }
+/* trip wallet */
+.spent{padding:18px 16px; border-radius:14px; background:var(--card); box-shadow:var(--shadow)}
+.spent .big{font-size:40px; font-weight:700; line-height:1.15; overflow-wrap:anywhere}
+.sub{font-size:14px; color:var(--muted); line-height:1.45}
+.border{padding:16px; border-radius:14px; background:var(--card); box-shadow:var(--shadow); margin-top:12px}
+.border h2,.entries h2{font-size:16px; font-weight:700; margin-bottom:10px}
+.border .seg{margin-bottom:12px}
+.meter{height:10px; border-radius:5px; background:var(--seg); background:color-mix(in srgb, var(--us) 18%, var(--card)); overflow:hidden; margin:10px 0}
+.meter i{display:block; height:100%; width:0; border-radius:5px; background:var(--us)}
+.meter.over{background:color-mix(in srgb, var(--ca) 18%, var(--card))}
+.meter.over i{background:var(--ca)}
+.meterline{display:flex; justify-content:space-between; gap:12px; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums}
+.stepper{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; font-size:16px}
+.stepper div{display:flex; align-items:center; gap:12px; font-weight:700; font-variant-numeric:tabular-nums}
+.entries{margin-top:28px}
+.entry{background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:12px 6px 8px 16px; margin-bottom:8px}
+.entry .top{display:flex; justify-content:space-between; gap:12px; padding-right:10px}
+.entry .name{font-size:16px; font-weight:600; overflow-wrap:anywhere}
+.entry .amt{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:600}
+.entry .amt .sub{font-weight:400}
+.entry .acts{display:flex; justify-content:space-between; align-items:center}
+.link{border:0; background:transparent; color:var(--muted); font:inherit; font-size:14px; min-height:44px; padding:0 10px}
+.homebtn{padding-left:0}
+.homebtn[aria-pressed="true"]{color:var(--us); font-weight:600}
+.tripacts{display:flex; justify-content:space-between; margin-top:4px}
+.field .plain{padding-right:14px}
 /* bottom tab bar */
 nav{
   display:flex; border-top:1px solid var(--line); background:var(--card);
@@ -240,8 +277,18 @@ nav button.on{color:var(--ca)}
       <div class="field selectwrap">
         <select id="province" aria-label="Province or territory"></select>
       </div>
+      <div class="seg" id="catseg" role="group" aria-label="What you're buying">
+        <button data-cat="shop">Shopping</button>
+        <button data-cat="meal">Restaurant</button>
+        <button data-cat="grocery">Groceries</button>
+        <button data-cat="alcohol">Alcohol</button>
+      </div>
       <div class="field fromrow" id="taxfield">
         <input id="taxprice" type="text" inputmode="decimal" placeholder="Shelf price (CAD)" aria-label="Shelf price in Canadian dollars" autocomplete="off">
+      </div>
+      <div class="field fromrow" id="alcfield" hidden>
+        <label for="taxalc">Of that, alcohol</label>
+        <input id="taxalc" type="text" inputmode="decimal" placeholder="0" autocomplete="off">
       </div>
       <div class="seg" id="tipseg" role="group" aria-label="Tip">
         <button class="on" data-tip="0">No tip</button>
@@ -250,7 +297,49 @@ nav button.on{color:var(--ca)}
         <button data-tip="20">20%</button>
       </div>
       <div class="taxout" id="taxout"></div>
-      <p class="note">Shelf prices never include tax — it's added at checkout. Tips (restaurants, bars, taxis: 15–20% is standard) are shown on the pre-tax amount.</p>
+      <button class="btn" id="addtrip" disabled>Add to trip</button>
+      <p class="note" id="taxnote"></p>
+    </div>
+  </section>
+
+  <!-- TRIP WALLET -->
+  <section class="pane" id="pane-trip" data-title="Trip">
+    <div class="spent">
+      <div class="sub">Spent so far</div>
+      <div class="big" id="tripusd"></div>
+      <div class="sub" id="tripsub"></div>
+    </div>
+    <div class="border">
+      <h2>Duty-free allowance going home</h2>
+      <div class="seg" id="lenseg" role="group" aria-label="Time outside the US">
+        <button data-len="long">48 hours or more</button>
+        <button data-len="short">Under 48 hours</button>
+      </div>
+      <div class="stepper" id="whorow">
+        <span>People in your household</span>
+        <div><button class="key" id="wholess" aria-label="Fewer people">−</button><span id="who" aria-live="polite"></span><button class="key" id="whomore" aria-label="More people">+</button></div>
+      </div>
+      <div class="meterline"><span id="dutyused"></span><span id="dutyleft"></span></div>
+      <div class="meter" id="meter" role="meter" aria-label="Duty-free allowance used" aria-valuemin="0"><i></i></div>
+      <p class="sub" id="dutynote"></p>
+    </div>
+    <div class="section">
+      <h2>Add a purchase</h2>
+      <div class="field fromrow" id="qfield">
+        <input id="qamt" type="text" inputmode="decimal" placeholder="Total paid (CAD)" aria-label="Total paid in Canadian dollars, tax included" autocomplete="off">
+      </div>
+      <div class="field"><input class="plain" id="qnote" type="text" maxlength="60" placeholder="What was it? (optional)" aria-label="What was it? Optional" autocomplete="off"></div>
+      <div class="field selectwrap"><select id="qcat" aria-label="Type of purchase"></select></div>
+      <button class="btn" id="qadd" disabled>Add</button>
+    </div>
+    <div class="entries">
+      <h2>Purchases</h2>
+      <p class="sub" id="tripempty">Nothing yet. Add a purchase above, or tap “Add to trip” under the sales tax on the Currency tab.</p>
+      <div id="triplist"></div>
+      <div class="tripacts" id="tripacts">
+        <button class="link homebtn" id="tripshare">Share list</button>
+        <button class="link" id="tripclear">Clear trip</button>
+      </div>
     </div>
   </section>
 
@@ -299,6 +388,10 @@ nav button.on{color:var(--ca)}
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 .9-3 2.2c0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2s-3-1.1-3-2.5"/></svg>
     Currency
   </button>
+  <button data-pane="pane-trip" aria-label="Trip">
+    <svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 13h16"/></svg>
+    Trip
+  </button>
   <button data-pane="pane-distance" aria-label="Distance and speed">
     <svg viewBox="0 0 24 24"><path d="M4 17h13M14 13l4 4-4 4M20 7H7M10 3L6 7l4 4"/></svg>
     Distance
@@ -317,6 +410,7 @@ nav button.on{color:var(--ca)}
   </button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button class="updatebar" id="undobar" hidden></button>
 <button class="updatebar" id="updatebar" hidden>New version available — tap to reload</button>
 
 <script>
@@ -606,9 +700,14 @@ async function fetchRate(){
 }
 
 /* ---------- provincial sales tax + tip ---------- */
+/* parts = general sales tax. meal / booze override it where a province taxes
+   restaurant food or alcohol differently. Groceries are 0% everywhere.
+   BC: meals are PST-exempt, liquor is 10% PST. SK: alcohol has a 10% Liquor
+   Consumption Tax (LCT) instead of PST. Checked December 2026. */
 const PROVINCES = [
   {name:"Alberta",                    parts:[["GST",5]]},
-  {name:"British Columbia",           parts:[["GST",5],["PST",7]]},
+  {name:"British Columbia",           parts:[["GST",5],["PST",7]],
+    meal:[["GST",5]], booze:[["GST",5],["Liquor PST",10]]},
   {name:"Manitoba",                   parts:[["GST",5],["RST",7]]},
   {name:"New Brunswick",              parts:[["HST",15]]},
   {name:"Newfoundland and Labrador",  parts:[["HST",15]]},
@@ -618,7 +717,8 @@ const PROVINCES = [
   {name:"Ontario",                    parts:[["HST",13]]},
   {name:"Prince Edward Island",       parts:[["HST",15]]},
   {name:"Quebec",                     parts:[["GST",5],["QST",9.975]]},
-  {name:"Saskatchewan",               parts:[["GST",5],["PST",6]]},
+  {name:"Saskatchewan",               parts:[["GST",5],["PST",6]],
+    booze:[["GST",5],["Liquor tax",10]]},
   {name:"Yukon",                      parts:[["GST",5]]},
 ];
 const provSel = $("province");
@@ -633,50 +733,96 @@ $("taxprice").value = store.get("taxprice") || "";
 let tipPct = Number(store.get("tip")) || 0;
 addKeys($("taxprice"), $("taxfield"), ["+","×"], ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 
-function renderTax(){
-  const p = PROVINCES[provSel.value];
-  const price = parseNum($("taxprice").value);
-  const out = $("taxout");
-  const combined = p.parts.reduce((a,[,r])=>a+r,0);
-  let html = "";
-  if(Number.isFinite(price)){
-    let tax = 0;
-    p.parts.forEach(([label,rate])=>{
-      const amt = price*rate/100; tax += amt;
-      html += `<div class="row"><span>${label} ${rate}%</span><span>$${fmt(amt)}</span></div>`;
-    });
-    const tip = price*tipPct/100;
-    if(tipPct) html += `<div class="row"><span>Tip ${tipPct}% (pre-tax)</span><span>$${fmt(tip)}</span></div>`;
-    const total = price+tax+tip;
-    html += `<div class="row total"><span>${tipPct ? "Total with tip" : "Total at register"}</span><span>$${fmt(total)} CAD</span></div>`;
-    const usdLabel = `≈ in USD${feePct ? ` incl. ${feePct}% fee` : ""}${rateLive||rateDate ? "" : " (est.)"}`;
-    html += `<div class="row"><span>${usdLabel}</span><span>$${fmt(total/effRate())}</span></div>`;
-  } else {
-    p.parts.forEach(([label,rate])=>{
-      html += `<div class="row"><span>${label}</span><span>${rate}%</span></div>`;
-    });
-    html += `<div class="row total"><span>Combined rate</span><span>${(Math.round(combined*1000)/1000)}%</span></div>`;
+const CATS = {shop:"Shopping", meal:"Restaurant", grocery:"Groceries", alcohol:"Alcohol",
+              gas:"Gas", hotel:"Hotel", transport:"Transport", other:"Other"};
+const TAX_CATS = ["shop","meal","grocery","alcohol"];
+let taxCat = TAX_CATS.includes(store.get("taxcat")) ? store.get("taxcat") : "shop";
+const ONTARIO = PROVINCES.findIndex(p=>p.name==="Ontario");
+
+/* Tax lines for a pre-tax CAD price. alc = the alcohol part of a restaurant bill. */
+function computeBill(prov, cat, price, alc, tipRate){
+  const p = PROVINCES[prov], lines = [];
+  const charge = (parts, base) => parts.forEach(([label,rate])=>{
+    const same = lines.find(l=>l.label===label && l.rate===rate);
+    if(same) same.amt += base*rate/100; else lines.push({label, rate, amt:base*rate/100});
+  });
+  if(cat==="shop") charge(p.parts, price);
+  else if(cat==="alcohol") charge(p.booze || p.parts, price);
+  else if(cat==="meal"){
+    const drinks = p.booze && alc>0 ? Math.min(alc, price) : 0, food = price - drinks;
+    // Ontario rebates the 8% provincial part when prepared food totals $4 or less
+    if(food>0 || !drinks) charge(prov===ONTARIO && food<=4 && food>0 ? [["HST",5]] : p.meal || p.parts, food);
+    if(drinks) charge(p.booze, drinks);
   }
-  out.innerHTML = html;
+  const tax = lines.reduce((t,l)=>t+l.amt, 0);
+  const tip = cat==="meal" || cat==="alcohol" ? price*tipRate/100 : 0;
+  return {lines, tax, tip, total:price+tax+tip};
+}
+function taxNote(prov, cat){
+  const n = PROVINCES[prov].name;
+  if(cat==="grocery") return "Basic groceries aren't taxed. Candy, chips, soda and hot food usually are, so use Shopping for those."
+    + (n==="Quebec" ? " Until February 14, 2027, Quebec charges only the 5% GST on some snacks and single-serve treats." : "");
+  if(cat==="alcohol") return "Some liquor stores post prices with tax already included, so check the tag first.";
+  if(cat==="meal"){
+    const local = n==="British Columbia" ? "BC charges no PST on restaurant food, but 10% on alcohol. Soda also has 7% PST. "
+      : n==="Saskatchewan" ? "Alcohol has a 10% liquor tax instead of PST. "
+      : n==="Ontario" ? "Prepared food totaling $4 or less is taxed at 5%. " : "";
+    return local + "A 15–20% tip is standard, shown here on the pre-tax amount.";
+  }
+  return "Most shelf prices don't include tax. It's added at checkout.";
+}
+const currentBill = () => {
+  const price = parseNum($("taxprice").value), alc = parseNum($("taxalc").value);
+  return Number.isFinite(price) && price>=0 ? {price, ...computeBill(Number(provSel.value), taxCat, price, alc, tipPct)} : null;
+};
+function renderTax(){
+  const prov = Number(provSel.value), p = PROVINCES[prov], bill = currentBill();
+  const row = (k,v,cls="") => `<div class="row ${cls}"><span>${k}</span><span>${v}</span></div>`;
+  const tippable = taxCat==="meal" || taxCat==="alcohol";
+  $("tipseg").hidden = !tippable;
+  $("alcfield").hidden = !(taxCat==="meal" && p.booze);
+  $("taxprice").placeholder = taxCat==="meal" ? "Bill before tax (CAD)" : "Shelf price (CAD)";
+  let html = "";
+  if(bill){
+    bill.lines.forEach(l=>{ html += row(`${l.label} ${l.rate}%`, `$${fmt(l.amt)}`); });
+    if(!bill.lines.length) html += row("Sales tax", "None");
+    if(bill.tip) html += row(`Tip ${tipPct}% (pre-tax)`, `$${fmt(bill.tip)}`);
+    html += row(bill.tip ? "Total with tip" : "Total at register", `$${fmt(bill.total)} CAD`, "total");
+    html += row(`≈ in USD${feePct ? ` incl. ${feePct}% fee` : ""}${rateLive||rateDate ? "" : " (est.)"}`, `$${fmt(bill.total/effRate())}`);
+  } else {
+    const parts = taxCat==="grocery" ? [] : taxCat==="alcohol" ? p.booze || p.parts : taxCat==="meal" ? p.meal || p.parts : p.parts;
+    parts.forEach(([label,rate])=>{ html += row(label, `${rate}%`); });
+    html += row("Combined rate", `${Math.round(parts.reduce((t,[,r])=>t+r,0)*1000)/1000}%`, "total");
+  }
+  $("taxout").innerHTML = html;
+  $("taxnote").textContent = taxNote(prov, taxCat);
+  $("addtrip").disabled = !(bill && bill.total>0);
   if(typeof syncTaxClear === "function") syncTaxClear();
+  if(typeof syncAlcClear === "function") syncAlcClear();
 }
 provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
 $("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 selectOnFocus($("taxprice"));
 var syncTaxClear = addClear($("taxprice"), ()=>{ store.set("taxprice", ""); renderTax(); });
-/* one-of-n percentage picker, remembered across launches */
+$("taxalc").value = store.get("taxalc") || "";
+const alcChanged = () => { store.set("taxalc", $("taxalc").value); renderTax(); };
+$("taxalc").addEventListener("input", alcChanged);
+selectOnFocus($("taxalc"));
+var syncAlcClear = addClear($("taxalc"), alcChanged);
+/* one-of-n picker; onPick gets the button's data value as a string */
 function bindChoice(segId, attr, current, onPick){
   const btns = [...$(segId).querySelectorAll("button")];
   btns.forEach(b=>{
-    b.classList.toggle("on", Number(b.dataset[attr])===current);
+    b.classList.toggle("on", b.dataset[attr]===String(current));
     b.addEventListener("click", ()=>{
       btns.forEach(x=>x.classList.toggle("on", x===b));
-      onPick(Number(b.dataset[attr]));
+      onPick(b.dataset[attr]);
     });
   });
 }
-bindChoice("tipseg", "tip", tipPct, v=>{ tipPct = v; store.set("tip", v); renderTax(); });
-bindChoice("feeseg", "fee", feePct, v=>{ feePct = v; store.set("fee", v); refreshRateDeps(); });
+bindChoice("tipseg", "tip", tipPct, v=>{ tipPct = Number(v); store.set("tip", v); renderTax(); });
+bindChoice("feeseg", "fee", feePct, v=>{ feePct = Number(v); store.set("fee", v); refreshRateDeps(); });
+bindChoice("catseg", "cat", taxCat, v=>{ taxCat = v; store.set("taxcat", v); renderTax(); });
 renderTax();
 fetchRate();
 // iOS home-screen apps resume rather than reload: refresh a stale rate on return.
@@ -686,6 +832,139 @@ document.addEventListener("visibilitychange", ()=>{
   if(Date.now()-lastCheck > 15*60*1000) checkForUpdate();
 });
 window.addEventListener("online", fetchRate);
+
+/* ---------- trip wallet ----------
+   Entry: {id, t:ms, cat, note, prov, cad, usd, duty, home, est}. usd is fixed at the
+   rate (and card fee) on the day it was added. duty = price plus tax in USD without
+   tip or card fee, a cautious stand-in for the value declared at the border. */
+const GOODS = ["shop","grocery","alcohol","other"]; // can be brought home
+let trip = [];
+try{
+  const t = JSON.parse(store.get("trip"));
+  if(Array.isArray(t)) trip = t.filter(e=>e && CATS[e.cat] && [e.t,e.cad,e.usd,e.duty].every(Number.isFinite));
+}catch(e){}
+let tripLen = store.get("triplen")==="short" ? "short" : "long";
+let tripWho = Math.min(9, Math.max(1, parseInt(store.get("tripwho"),10) || 1));
+
+function saveTrip(){
+  const json = JSON.stringify(trip);
+  store.set("trip", json);
+  if(store.get("trip")!==json) toast("Couldn't save on this device");
+  renderTrip();
+}
+function addEntry({cat, note="", prov="", cad, goodsCad=cad, home}){
+  trip.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,7), t:Date.now(), cat, note, prov, cad,
+    usd:cad/effRate(), duty:goodsCad/usdCad, home, est:!(rateLive||rateDate)});
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  toast(`Added · $${fmt(trip[0].usd)} USD`); // before saving, so a save error replaces it
+  saveTrip();
+}
+let undoTimer;
+function offerUndo(msg, restore){
+  const b = $("undobar");
+  b.textContent = msg + " · Undo"; b.hidden = false;
+  b.onclick = () => { b.hidden = true; restore(); saveTrip(); };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(()=>{ b.hidden = true; }, 6000);
+}
+const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if(text!==undefined) n.textContent = text; return n; };
+const shortDate = t => new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric"});
+const sum = (list, k) => list.reduce((t,e)=>t+e[k], 0);
+
+function renderTrip(){
+  $("tripusd").textContent = `$${fmt(sum(trip,"usd"))} USD`;
+  $("tripsub").textContent = `$${fmt(sum(trip,"cad"))} CAD · ${trip.length} purchase${trip.length===1 ? "" : "s"}`
+    + (trip.some(e=>e.est) ? " · some at an estimated rate" : "");
+
+  const long = tripLen==="long", limit = long ? 800*tripWho : 200;
+  const used = sum(trip.filter(e=>e.home),"duty"), left = limit-used, over = left < -0.005;
+  $("whorow").hidden = !long;
+  $("who").textContent = tripWho;
+  $("wholess").disabled = tripWho<=1; $("whomore").disabled = tripWho>=9;
+  $("dutyused").textContent = `$${fmt(used)} of $${limit.toLocaleString()}`;
+  $("dutyleft").textContent = over ? `Over by $${fmt(-left)}` : `$${fmt(Math.max(0,left))} left`;
+  const m = $("meter");
+  m.classList.toggle("over", over);
+  m.firstElementChild.style.width = Math.min(100, used/limit*100) + "%";
+  m.setAttribute("aria-valuemax", limit);
+  m.setAttribute("aria-valuenow", Math.min(limit, used).toFixed(2));
+  m.setAttribute("aria-valuetext", `${$("dutyused").textContent}, ${$("dutyleft").textContent}`);
+  $("dutynote").textContent = (long
+    ? (over ? "You may owe duty on the amount over. " : "")
+      + "$800 per US resident, once every 30 days. One household can pool it. Alcohol: usually 1 liter per adult 21+. "
+    : (over ? "Over $200, duty can apply to everything, not just the extra. " : "")
+      + "$200 per person, not pooled, so track one person's items. This also applies if you used the $800 in the last 30 days. Alcohol: 150 mL (5 fl oz). ")
+    + "Counts items marked “Bringing home” at price plus tax. Declare everything, even under the limit.";
+
+  $("tripempty").hidden = trip.length>0;
+  $("tripacts").hidden = !trip.length;
+  $("triplist").replaceChildren(...trip.map(e=>{
+    const card = el("div","entry"), top = el("div","top"), left = el("div",""), amt = el("div","amt",`$${fmt(e.usd)}`);
+    left.append(el("div","name", e.note || CATS[e.cat]),
+      el("div","sub", [shortDate(e.t), e.note ? CATS[e.cat] : "", e.prov].filter(Boolean).join(" · ")));
+    amt.append(el("div","sub",`$${fmt(e.cad)} CAD`));
+    top.append(left, amt);
+    const acts = el("div","acts"), name = e.note || CATS[e.cat];
+    if(GOODS.includes(e.cat)){
+      const h = el("button","link homebtn", e.home ? "✓ Bringing home" : "Not bringing home");
+      h.setAttribute("aria-pressed", !!e.home);
+      h.onclick = () => { e.home = !e.home; saveTrip(); };
+      acts.append(h);
+    } else acts.append(el("span",""));
+    const x = el("button","link","Remove");
+    x.setAttribute("aria-label", `Remove ${name}`);
+    x.onclick = () => {
+      const i = trip.indexOf(e);
+      trip.splice(i,1); saveTrip();
+      offerUndo(`Removed ${name}`, ()=>trip.splice(Math.min(i,trip.length),0,e));
+    };
+    acts.append(x);
+    card.append(top, acts);
+    return card;
+  }));
+}
+
+$("addtrip").addEventListener("click", ()=>{
+  const bill = currentBill();
+  if(!bill || !(bill.total>0)) return;
+  // a tipped drink was had at a bar, not carried home
+  addEntry({cat:taxCat, prov:PROVINCES[provSel.value].name, cad:bill.total, goodsCad:bill.price+bill.tax,
+    home:taxCat==="shop" || (taxCat==="alcohol" && !bill.tip)});
+  $("taxprice").value = $("taxalc").value = "";
+  store.set("taxprice",""); store.set("taxalc","");
+  renderTax();
+});
+
+Object.entries(CATS).forEach(([k,label])=>{ const o = el("option","",label); o.value = k; $("qcat").append(o); });
+const qSync = () => { syncQ(); $("qadd").disabled = !(parseNum($("qamt").value)>0); };
+const syncQ = addClear($("qamt"), ()=>qSync());
+addKeys($("qamt"), $("qfield"), ["+","×"], ()=>qSync());
+selectOnFocus($("qamt"));
+$("qamt").addEventListener("input", qSync);
+$("qadd").addEventListener("click", ()=>{
+  const cad = parseNum($("qamt").value), cat = $("qcat").value;
+  if(!(cad>0)) return;
+  addEntry({cat, note:$("qnote").value.trim(), cad, home:cat==="shop" || cat==="alcohol"});
+  $("qamt").value = $("qnote").value = ""; qSync();
+});
+
+bindChoice("lenseg", "len", tripLen, v=>{ tripLen = v; store.set("triplen", v); renderTrip(); });
+const setWho = d => { tripWho = Math.min(9, Math.max(1, tripWho+d)); store.set("tripwho", tripWho); renderTrip(); };
+$("wholess").addEventListener("click", ()=>setWho(-1));
+$("whomore").addEventListener("click", ()=>setWho(1));
+$("tripclear").addEventListener("click", ()=>{
+  const old = trip; trip = []; saveTrip();
+  offerUndo("Trip cleared", ()=>{ trip = trip.concat(old); });
+});
+$("tripshare").addEventListener("click", async ()=>{
+  const text = trip.map(e=>`${shortDate(e.t)}  ${e.note || CATS[e.cat]}  $${fmt(e.cad)} CAD  $${fmt(e.usd)} USD${e.home ? "  (bringing home)" : ""}`)
+    .concat(`Total  $${fmt(sum(trip,"cad"))} CAD  $${fmt(sum(trip,"usd"))} USD`).join("\n");
+  if(navigator.share){
+    try{ await navigator.share({text}); return; }catch(e){ if(e.name==="AbortError") return; }
+  }
+  try{ await navigator.clipboard.writeText(text); toast("List copied"); }catch(e){ toast("Couldn't share the list"); }
+});
+renderTrip();
 
 /* ---------- theme: Auto (follow iPhone) → Light → Dark ---------- */
 const THEMES = {
