@@ -2,6 +2,10 @@
 
 A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD→CAD rate (ECB via Frankfurter, no API key), plus distance, speed, temperature, fuel volume, **gas price ($/L ↔ $/gal)**, fuel economy, weight, volume, length, and provincial sales tax with an optional tip for all 13 provinces and territories. Works offline after first load.
 
+**Sales tax by purchase type.** Shopping, Restaurant, Groceries and Alcohol are taxed differently in some provinces: BC charges no PST on restaurant food but 10% on alcohol, Saskatchewan has a 10% liquor tax instead of PST, Ontario taxes prepared food totaling $4 or less at 5%, and basic groceries are 0% everywhere.
+
+**Trip wallet.** "Add to trip" logs a purchase in CAD and USD. The Trip tab shows total spending and how much of the US duty-free allowance ($800 per person after 48 hours, otherwise $200) is used by the items you're bringing home. The list is stored only on that phone; use "Share list" to keep a copy.
+
 Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure. The theme button (top right) cycles Auto (follows the iPhone setting) → Light → Dark. Each field has an ⓧ to clear it, and tapping a field selects its value so typing replaces it.
 
 ## Deploy to GitHub Pages (from your laptop)
@@ -43,4 +47,5 @@ Pages redeploys automatically in about a minute. The service worker loads the pa
 ## Notes
 
 - **Currency**: fetched from Frankfurter (`api.frankfurter.dev`, falling back to `api.frankfurter.app`) on open, again when the app returns from the background after 15+ minutes, and when the connection comes back. Requests time out after 6 s. The last successful rate is saved locally as an offline fallback, with the date shown so you know how fresh it is. This is the mid-market ECB rate; card purchases usually cost ~3% more unless the card has no foreign-transaction fee.
+- **Tax by category**: `meal` and `booze` in the `PROVINCES` array override the general rate where a province differs. A temporary Quebec break on some snacks ends February 14, 2027; remove its note in `taxNote` after that.
 - **Tax rates** (2026): AB/NT/NU/YT 5% GST · SK 11% · BC/MB 12% · ON 13% · NS 14% (HST) · QC 14.975% · NB/NL/PE 15% (HST). Hardcoded — update in `index.html` (`PROVINCES` array) if rates change.
