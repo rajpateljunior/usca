@@ -30,7 +30,8 @@ self.addEventListener("fetch", e => {
   if (url.origin !== self.location.origin || url.searchParams.has("check")) return;
 
   // The page itself: network-first so a deploy shows up on the next launch.
-  // Falls back to the cached copy when offline or after a few seconds on a bad connection.
+  // Falls back to the cached copy when offline, after a few seconds on a bad connection,
+  // or when the host answers with an error (e.g. GitHub's 404 if Pages is switched off).
   if (e.request.mode === "navigate") {
     e.respondWith(caches.open(CACHE).then(async cache => {
       const net = fetch(e.request).then(res => {
@@ -39,10 +40,10 @@ self.addEventListener("fetch", e => {
       });
       const timeout = new Promise((_, reject) => setTimeout(reject, PAGE_TIMEOUT_MS));
       try {
-        return await Promise.race([net, timeout]);
-      } catch (err) {
-        return (await cache.match("./index.html")) || net;
-      }
+        const res = await Promise.race([net, timeout]);
+        if (res.ok) return res;
+      } catch (err) { /* offline or too slow: use the cached copy */ }
+      return (await cache.match("./index.html")) || net;
     }));
     return;
   }
