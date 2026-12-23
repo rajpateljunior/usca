@@ -204,40 +204,14 @@ select, .field input{
 #catseg button{font-size:13px}
 #alcfield label{font-size:15px; color:var(--muted); white-space:nowrap; padding-left:2px}
 [hidden]{display:none !important}
-.btn{
-  width:100%; min-height:48px; border:0; border-radius:12px; margin-top:12px;
-  background:var(--us); color:#fff; font:inherit; font-size:16px; font-weight:600;
-}
-.btn:disabled{background:var(--seg); color:var(--muted)}
-.btn:active:not(:disabled){opacity:.85}
-:root[data-theme="dark"] .btn:not(:disabled){color:#0E0F13}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .btn:not(:disabled){color:#0E0F13} }
-/* trip wallet */
-.spent{padding:18px 16px; border-radius:14px; background:var(--card); box-shadow:var(--shadow)}
-.spent .big{font-size:40px; font-weight:700; line-height:1.15; overflow-wrap:anywhere}
-.sub{font-size:14px; color:var(--muted); line-height:1.45}
-.border{padding:16px; border-radius:14px; background:var(--card); box-shadow:var(--shadow); margin-top:12px}
-.border h2,.entries h2{font-size:16px; font-weight:700; margin-bottom:10px}
-.border .seg{margin-bottom:12px}
-.meter{height:10px; border-radius:5px; background:var(--seg); background:color-mix(in srgb, var(--us) 18%, var(--card)); overflow:hidden; margin:10px 0}
-.meter i{display:block; height:100%; width:0; border-radius:5px; background:var(--us)}
-.meter.over{background:color-mix(in srgb, var(--ca) 18%, var(--card))}
-.meter.over i{background:var(--ca)}
-.meterline{display:flex; justify-content:space-between; gap:12px; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums}
-.stepper{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; font-size:16px}
-.stepper div{display:flex; align-items:center; gap:12px; font-weight:700; font-variant-numeric:tabular-nums}
-.entries{margin-top:28px}
-.entry{background:var(--card); border-radius:14px; box-shadow:var(--shadow); padding:12px 6px 8px 16px; margin-bottom:8px}
-.entry .top{display:flex; justify-content:space-between; gap:12px; padding-right:10px}
-.entry .name{font-size:16px; font-weight:600; overflow-wrap:anywhere}
-.entry .amt{text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:600}
-.entry .amt .sub{font-weight:400}
-.entry .acts{display:flex; justify-content:space-between; align-items:center}
-.link{border:0; background:transparent; color:var(--muted); font:inherit; font-size:14px; min-height:44px; padding:0 10px}
-.homebtn{padding-left:0}
-.homebtn[aria-pressed="true"]{color:var(--us); font-weight:600}
-.tripacts{display:flex; justify-content:space-between; margin-top:4px}
-.field .plain{padding-right:14px}
+/* cheaper than home */
+.compare{padding:16px; border-radius:14px; background:var(--card); box-shadow:var(--shadow); margin-top:12px}
+.compare h2{font-size:14px; font-weight:600; letter-spacing:0; text-transform:none; color:var(--muted); margin-bottom:4px}
+.compare .verdict{font-size:20px; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums}
+.compare .sub{font-size:14px; color:var(--muted); line-height:1.45; margin:4px 0 12px}
+.compare .field:last-child{margin-bottom:0}
+.compare label{flex:1; font-size:15px}
+.compare .clearwrap{flex:0 0 132px}
 /* bottom tab bar */
 nav{
   display:flex; border-top:1px solid var(--line); background:var(--card);
@@ -297,49 +271,20 @@ nav button.on{color:var(--ca)}
         <button data-tip="20">20%</button>
       </div>
       <div class="taxout" id="taxout"></div>
-      <button class="btn" id="addtrip" disabled>Add to trip</button>
+      <div class="compare" id="shopcompare">
+        <h2>Cheaper than home?</h2>
+        <p class="verdict" id="shopverdict" aria-live="polite"></p>
+        <p class="sub" id="shopdetail"></p>
+        <div class="field fromrow">
+          <label for="homeprice">Price at home, before tax (USD)</label>
+          <input id="homeprice" type="text" inputmode="decimal" placeholder="Optional" autocomplete="off">
+        </div>
+        <div class="field fromrow" id="hometaxrow">
+          <label for="hometax">Your home sales tax (%)</label>
+          <input id="hometax" type="text" inputmode="decimal" placeholder="e.g. 8.25" autocomplete="off">
+        </div>
+      </div>
       <p class="note" id="taxnote"></p>
-    </div>
-  </section>
-
-  <!-- TRIP WALLET -->
-  <section class="pane" id="pane-trip" data-title="Trip">
-    <div class="spent">
-      <div class="sub">Spent so far</div>
-      <div class="big" id="tripusd"></div>
-      <div class="sub" id="tripsub"></div>
-    </div>
-    <div class="border">
-      <h2>Duty-free allowance going home</h2>
-      <div class="seg" id="lenseg" role="group" aria-label="Time outside the US">
-        <button data-len="long">48 hours or more</button>
-        <button data-len="short">Under 48 hours</button>
-      </div>
-      <div class="stepper" id="whorow">
-        <span>People in your household</span>
-        <div><button class="key" id="wholess" aria-label="Fewer people">−</button><span id="who" aria-live="polite"></span><button class="key" id="whomore" aria-label="More people">+</button></div>
-      </div>
-      <div class="meterline"><span id="dutyused"></span><span id="dutyleft"></span></div>
-      <div class="meter" id="meter" role="meter" aria-label="Duty-free allowance used" aria-valuemin="0"><i></i></div>
-      <p class="sub" id="dutynote"></p>
-    </div>
-    <div class="section">
-      <h2>Add a purchase</h2>
-      <div class="field fromrow" id="qfield">
-        <input id="qamt" type="text" inputmode="decimal" placeholder="Total paid (CAD)" aria-label="Total paid in Canadian dollars, tax included" autocomplete="off">
-      </div>
-      <div class="field"><input class="plain" id="qnote" type="text" maxlength="60" placeholder="What was it? (optional)" aria-label="What was it? Optional" autocomplete="off"></div>
-      <div class="field selectwrap"><select id="qcat" aria-label="Type of purchase"></select></div>
-      <button class="btn" id="qadd" disabled>Add</button>
-    </div>
-    <div class="entries">
-      <h2>Purchases</h2>
-      <p class="sub" id="tripempty">Nothing yet. Add a purchase above, or tap “Add to trip” under the sales tax on the Currency tab.</p>
-      <div id="triplist"></div>
-      <div class="tripacts" id="tripacts">
-        <button class="link homebtn" id="tripshare">Share list</button>
-        <button class="link" id="tripclear">Clear trip</button>
-      </div>
     </div>
   </section>
 
@@ -367,6 +312,15 @@ nav button.on{color:var(--ca)}
     </div>
     <div id="conv-gas"></div>
     <div id="conv-price" hidden></div>
+    <div class="compare" id="gascompare">
+      <h2>Cheaper than home?</h2>
+      <p class="verdict" id="gasverdict" aria-live="polite"></p>
+      <p class="sub" id="gasdetail"></p>
+      <div class="field fromrow">
+        <label for="homegas">Gas at home (USD per gallon)</label>
+        <input id="homegas" type="text" inputmode="decimal" placeholder="e.g. 3.29" autocomplete="off">
+      </div>
+    </div>
     <div id="conv-econ" hidden></div>
   </section>
 
@@ -388,10 +342,6 @@ nav button.on{color:var(--ca)}
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 .9-3 2.2c0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2s-3-1.1-3-2.5"/></svg>
     Currency
   </button>
-  <button data-pane="pane-trip" aria-label="Trip">
-    <svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 13h16"/></svg>
-    Trip
-  </button>
   <button data-pane="pane-distance" aria-label="Distance and speed">
     <svg viewBox="0 0 24 24"><path d="M4 17h13M14 13l4 4-4 4M20 7H7M10 3L6 7l4 4"/></svg>
     Distance
@@ -410,7 +360,6 @@ nav button.on{color:var(--ca)}
   </button>
 </nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<button class="updatebar" id="undobar" hidden></button>
 <button class="updatebar" id="updatebar" hidden>New version available — tap to reload</button>
 
 <script>
@@ -500,6 +449,7 @@ function selectOnFocus(input){
 /* ---------- generic converter ----------
    cfg: {us:{tag,unit,short}, ca:{tag,unit,short}, toCA, toUS, line(dir),
          dir?: default direction, keys?: extra keys, e.g. ["±"] or ["+","×"],
+         after?: fn(dir, n) run whenever the value, direction or rate changes,
          presets?: {us:[…], ca:[…]} quick-fill values for each "from" side} */
 function makeConverter(el, cfg){
   const key = "conv:" + el.id;
@@ -554,6 +504,7 @@ function makeConverter(el, cfg){
   function compute(){
     if(syncClear) syncClear();
     const n = parseNum(input.value);
+    if(cfg.after) cfg.after(dir, n);
     const out = !Number.isFinite(n) ? NaN : dir==="us2ca" ? cfg.toCA(n) : cfg.toUS(n);
     if(!Number.isFinite(out)){ result.innerHTML = "&nbsp;"; return; }
     result.textContent = fmt(out);
@@ -637,12 +588,65 @@ makeConverter($("conv-gas"), {
   presets: {us:[5,10,15], ca:[20,40,60]},
   line: d => d==="us2ca" ? "1 US gal = 3.785 L · pumps price per liter" : "1 L = 0.264 US gal"
 });
+/* ---------- cheaper than home? ----------
+   Home gas price and sales tax are entered once and remembered. The Canadian side
+   uses effRate(), so the chosen card fee counts against it. */
+const homeNum = id => { const n = parseNum($(id).value); return n>0 ? n : 0; };
+const pctText = p => (p<10 ? String(Math.round(p*10)/10) : Math.round(p).toLocaleString()) + "%";
+const rateCaveat = () => (feePct ? ` Includes the ${feePct}% card fee.` : "") + (rateLive||rateDate ? "" : " Uses an estimated exchange rate.");
+let gasNow = {dir:"ca2us", n:NaN};
+function renderGasCompare(){
+  const {dir, n} = gasNow, home = homeNum("homegas"), here = n*L_PER_GAL/effRate();
+  let v, d;
+  if(dir!=="ca2us"){ v = "Tap ⇅ to compare"; d = "The comparison starts from the Canadian pump price."; }
+  else if(!(n>0)){ v = "Enter the pump price"; d = "Type the price per liter in the box above."; }
+  else if(n>20){ v = "Check the pump price"; d = `Pumps show cents. For ${n}, enter ${+(n/100).toFixed(4)}.`; }
+  else if(!home){ v = "Add your home gas price"; d = `Gas here works out to $${fmt(here)} USD per gallon.` + rateCaveat(); }
+  else {
+    const diff = here-home, pct = Math.abs(diff)/home*100;
+    v = pct<1 ? "Gas costs about the same here" : `Gas here is ${pctText(pct)} ${diff>0 ? "more" : "cheaper"}`;
+    d = `$${fmt(here)} here, $${fmt(home)} at home, in USD per gallon.`
+      + (pct<1 ? "" : ` A 15-gallon fill-up costs $${fmt(Math.abs(diff)*15)} ${diff>0 ? "more" : "less"} here.`) + rateCaveat();
+  }
+  $("gasverdict").textContent = v; $("gasdetail").textContent = d;
+}
+function renderShopCompare(bill){
+  $("shopcompare").hidden = taxCat==="meal";
+  $("hometaxrow").hidden = taxCat==="grocery";
+  if(taxCat==="meal") return;
+  const grocery = taxCat==="grocery", rate = grocery ? 0 : homeNum("hometax"), price = homeNum("homeprice");
+  let v, d;
+  if(!bill || !(bill.price>0)){ v = "Enter a shelf price above"; d = "You'll see what the same item would have to cost at home."; }
+  else {
+    const here = (bill.price+bill.tax)/effRate(), tail = (bill.tip ? " Tip not included." : "")
+      + (grocery ? " Assumes your state doesn't tax groceries." : $("hometax").value.trim() ? "" : " Add your home sales tax for a fair comparison.") + rateCaveat();
+    if(!price){
+      v = `Buy here if it's over $${fmt(here/(1+rate/100))} at home`;
+      d = `That's the US price${rate ? ` before your ${rate}% tax` : ""}. It costs $${fmt(here)} USD here${bill.tax ? " with tax" : ""}.` + tail;
+    } else {
+      const home = price*(1+rate/100), diff = here-home, pct = Math.abs(diff)/home*100;
+      v = pct<1 ? "About the same price" : `$${fmt(Math.abs(diff))} (${pctText(pct)}) ${diff>0 ? "more" : "cheaper"} here`;
+      d = `$${fmt(here)} here, $${fmt(home)} at home, in USD${grocery ? "" : " with tax"}.` + tail;
+    }
+  }
+  $("shopverdict").textContent = v; $("shopdetail").textContent = d;
+}
+function homeField(id, render){
+  $(id).value = store.get(id) || "";
+  const changed = () => { store.set(id, $(id).value); render(); };
+  $(id).addEventListener("input", changed);
+  selectOnFocus($(id));
+  return addClear($(id), changed);
+}
+homeField("homegas", renderGasCompare);
 const fuelPriceConv = makeConverter($("conv-price"), {
   us:{tag:"US", unit:"USD / gallon", pre:"$"}, ca:{tag:"Canada", unit:"CAD / liter", pre:"$"},
   toCA: p=>p*effRate()/L_PER_GAL, toUS: p=>p*L_PER_GAL/effRate(), dir:"ca2us",
+  after: (dir, n) => { gasNow = {dir, n}; renderGasCompare(); },
   presets: {us:[3,3.5,4,4.5,5], ca:[1.4,1.5,1.6,1.7,1.8]},
   line: () => `Pump shows ¢/L: 159.9 = $1.599 · ${rateSource()}${feePct ? ` · incl. ${feePct}% card fee` : ""}`
 });
+$("conv-price").append($("gascompare")); // shows and hides with the Price tab
 makeConverter($("conv-econ"), {
   us:{tag:"US", unit:"MPG"}, ca:{tag:"Canada", unit:"L/100 km"},
   toCA: mpg=>235.215/mpg, toUS: l=>235.215/l,
@@ -733,8 +737,6 @@ $("taxprice").value = store.get("taxprice") || "";
 let tipPct = Number(store.get("tip")) || 0;
 addKeys($("taxprice"), $("taxfield"), ["+","×"], ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 
-const CATS = {shop:"Shopping", meal:"Restaurant", grocery:"Groceries", alcohol:"Alcohol",
-              gas:"Gas", hotel:"Hotel", transport:"Transport", other:"Other"};
 const TAX_CATS = ["shop","meal","grocery","alcohol"];
 let taxCat = TAX_CATS.includes(store.get("taxcat")) ? store.get("taxcat") : "shop";
 const ONTARIO = PROVINCES.findIndex(p=>p.name==="Ontario");
@@ -796,14 +798,20 @@ function renderTax(){
   }
   $("taxout").innerHTML = html;
   $("taxnote").textContent = taxNote(prov, taxCat);
-  $("addtrip").disabled = !(bill && bill.total>0);
+  renderShopCompare(bill);
   if(typeof syncTaxClear === "function") syncTaxClear();
   if(typeof syncAlcClear === "function") syncAlcClear();
 }
 provSel.addEventListener("change", ()=>{ store.set("province", provSel.value); renderTax(); });
 $("taxprice").addEventListener("input", ()=>{ store.set("taxprice", $("taxprice").value); renderTax(); });
 selectOnFocus($("taxprice"));
-var syncTaxClear = addClear($("taxprice"), ()=>{ store.set("taxprice", ""); renderTax(); });
+var syncTaxClear = addClear($("taxprice"), ()=>{
+  // a new item: its home price no longer applies
+  store.set("taxprice", ""); store.set("homeprice", ""); $("homeprice").value = ""; syncHomePrice();
+  renderTax();
+});
+homeField("hometax", ()=>renderShopCompare(currentBill()));
+const syncHomePrice = homeField("homeprice", ()=>renderShopCompare(currentBill()));
 $("taxalc").value = store.get("taxalc") || "";
 const alcChanged = () => { store.set("taxalc", $("taxalc").value); renderTax(); };
 $("taxalc").addEventListener("input", alcChanged);
@@ -832,139 +840,6 @@ document.addEventListener("visibilitychange", ()=>{
   if(Date.now()-lastCheck > 15*60*1000) checkForUpdate();
 });
 window.addEventListener("online", fetchRate);
-
-/* ---------- trip wallet ----------
-   Entry: {id, t:ms, cat, note, prov, cad, usd, duty, home, est}. usd is fixed at the
-   rate (and card fee) on the day it was added. duty = price plus tax in USD without
-   tip or card fee, a cautious stand-in for the value declared at the border. */
-const GOODS = ["shop","grocery","alcohol","other"]; // can be brought home
-let trip = [];
-try{
-  const t = JSON.parse(store.get("trip"));
-  if(Array.isArray(t)) trip = t.filter(e=>e && CATS[e.cat] && [e.t,e.cad,e.usd,e.duty].every(Number.isFinite));
-}catch(e){}
-let tripLen = store.get("triplen")==="short" ? "short" : "long";
-let tripWho = Math.min(9, Math.max(1, parseInt(store.get("tripwho"),10) || 1));
-
-function saveTrip(){
-  const json = JSON.stringify(trip);
-  store.set("trip", json);
-  if(store.get("trip")!==json) toast("Couldn't save on this device");
-  renderTrip();
-}
-function addEntry({cat, note="", prov="", cad, goodsCad=cad, home}){
-  trip.unshift({id:Date.now()+"-"+Math.random().toString(36).slice(2,7), t:Date.now(), cat, note, prov, cad,
-    usd:cad/effRate(), duty:goodsCad/usdCad, home, est:!(rateLive||rateDate)});
-  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-  toast(`Added · $${fmt(trip[0].usd)} USD`); // before saving, so a save error replaces it
-  saveTrip();
-}
-let undoTimer;
-function offerUndo(msg, restore){
-  const b = $("undobar");
-  b.textContent = msg + " · Undo"; b.hidden = false;
-  b.onclick = () => { b.hidden = true; restore(); saveTrip(); };
-  clearTimeout(undoTimer);
-  undoTimer = setTimeout(()=>{ b.hidden = true; }, 6000);
-}
-const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if(text!==undefined) n.textContent = text; return n; };
-const shortDate = t => new Date(t).toLocaleDateString(undefined, {month:"short", day:"numeric"});
-const sum = (list, k) => list.reduce((t,e)=>t+e[k], 0);
-
-function renderTrip(){
-  $("tripusd").textContent = `$${fmt(sum(trip,"usd"))} USD`;
-  $("tripsub").textContent = `$${fmt(sum(trip,"cad"))} CAD · ${trip.length} purchase${trip.length===1 ? "" : "s"}`
-    + (trip.some(e=>e.est) ? " · some at an estimated rate" : "");
-
-  const long = tripLen==="long", limit = long ? 800*tripWho : 200;
-  const used = sum(trip.filter(e=>e.home),"duty"), left = limit-used, over = left < -0.005;
-  $("whorow").hidden = !long;
-  $("who").textContent = tripWho;
-  $("wholess").disabled = tripWho<=1; $("whomore").disabled = tripWho>=9;
-  $("dutyused").textContent = `$${fmt(used)} of $${limit.toLocaleString()}`;
-  $("dutyleft").textContent = over ? `Over by $${fmt(-left)}` : `$${fmt(Math.max(0,left))} left`;
-  const m = $("meter");
-  m.classList.toggle("over", over);
-  m.firstElementChild.style.width = Math.min(100, used/limit*100) + "%";
-  m.setAttribute("aria-valuemax", limit);
-  m.setAttribute("aria-valuenow", Math.min(limit, used).toFixed(2));
-  m.setAttribute("aria-valuetext", `${$("dutyused").textContent}, ${$("dutyleft").textContent}`);
-  $("dutynote").textContent = (long
-    ? (over ? "You may owe duty on the amount over. " : "")
-      + "$800 per US resident, once every 30 days. One household can pool it. Alcohol: usually 1 liter per adult 21+. "
-    : (over ? "Over $200, duty can apply to everything, not just the extra. " : "")
-      + "$200 per person, not pooled, so track one person's items. This also applies if you used the $800 in the last 30 days. Alcohol: 150 mL (5 fl oz). ")
-    + "Counts items marked “Bringing home” at price plus tax. Declare everything, even under the limit.";
-
-  $("tripempty").hidden = trip.length>0;
-  $("tripacts").hidden = !trip.length;
-  $("triplist").replaceChildren(...trip.map(e=>{
-    const card = el("div","entry"), top = el("div","top"), left = el("div",""), amt = el("div","amt",`$${fmt(e.usd)}`);
-    left.append(el("div","name", e.note || CATS[e.cat]),
-      el("div","sub", [shortDate(e.t), e.note ? CATS[e.cat] : "", e.prov].filter(Boolean).join(" · ")));
-    amt.append(el("div","sub",`$${fmt(e.cad)} CAD`));
-    top.append(left, amt);
-    const acts = el("div","acts"), name = e.note || CATS[e.cat];
-    if(GOODS.includes(e.cat)){
-      const h = el("button","link homebtn", e.home ? "✓ Bringing home" : "Not bringing home");
-      h.setAttribute("aria-pressed", !!e.home);
-      h.onclick = () => { e.home = !e.home; saveTrip(); };
-      acts.append(h);
-    } else acts.append(el("span",""));
-    const x = el("button","link","Remove");
-    x.setAttribute("aria-label", `Remove ${name}`);
-    x.onclick = () => {
-      const i = trip.indexOf(e);
-      trip.splice(i,1); saveTrip();
-      offerUndo(`Removed ${name}`, ()=>trip.splice(Math.min(i,trip.length),0,e));
-    };
-    acts.append(x);
-    card.append(top, acts);
-    return card;
-  }));
-}
-
-$("addtrip").addEventListener("click", ()=>{
-  const bill = currentBill();
-  if(!bill || !(bill.total>0)) return;
-  // a tipped drink was had at a bar, not carried home
-  addEntry({cat:taxCat, prov:PROVINCES[provSel.value].name, cad:bill.total, goodsCad:bill.price+bill.tax,
-    home:taxCat==="shop" || (taxCat==="alcohol" && !bill.tip)});
-  $("taxprice").value = $("taxalc").value = "";
-  store.set("taxprice",""); store.set("taxalc","");
-  renderTax();
-});
-
-Object.entries(CATS).forEach(([k,label])=>{ const o = el("option","",label); o.value = k; $("qcat").append(o); });
-const qSync = () => { syncQ(); $("qadd").disabled = !(parseNum($("qamt").value)>0); };
-const syncQ = addClear($("qamt"), ()=>qSync());
-addKeys($("qamt"), $("qfield"), ["+","×"], ()=>qSync());
-selectOnFocus($("qamt"));
-$("qamt").addEventListener("input", qSync);
-$("qadd").addEventListener("click", ()=>{
-  const cad = parseNum($("qamt").value), cat = $("qcat").value;
-  if(!(cad>0)) return;
-  addEntry({cat, note:$("qnote").value.trim(), cad, home:cat==="shop" || cat==="alcohol"});
-  $("qamt").value = $("qnote").value = ""; qSync();
-});
-
-bindChoice("lenseg", "len", tripLen, v=>{ tripLen = v; store.set("triplen", v); renderTrip(); });
-const setWho = d => { tripWho = Math.min(9, Math.max(1, tripWho+d)); store.set("tripwho", tripWho); renderTrip(); };
-$("wholess").addEventListener("click", ()=>setWho(-1));
-$("whomore").addEventListener("click", ()=>setWho(1));
-$("tripclear").addEventListener("click", ()=>{
-  const old = trip; trip = []; saveTrip();
-  offerUndo("Trip cleared", ()=>{ trip = trip.concat(old); });
-});
-$("tripshare").addEventListener("click", async ()=>{
-  const text = trip.map(e=>`${shortDate(e.t)}  ${e.note || CATS[e.cat]}  $${fmt(e.cad)} CAD  $${fmt(e.usd)} USD${e.home ? "  (bringing home)" : ""}`)
-    .concat(`Total  $${fmt(sum(trip,"cad"))} CAD  $${fmt(sum(trip,"usd"))} USD`).join("\n");
-  if(navigator.share){
-    try{ await navigator.share({text}); return; }catch(e){ if(e.name==="AbortError") return; }
-  }
-  try{ await navigator.clipboard.writeText(text); toast("List copied"); }catch(e){ toast("Couldn't share the list"); }
-});
-renderTrip();
 
 /* ---------- theme: Auto (follow iPhone) → Light → Dark ---------- */
 const THEMES = {
@@ -996,7 +871,7 @@ applyTheme();
 /* ---------- tabs & segments (remembered across launches) ---------- */
 function showTab(id){
   const btn = document.querySelector(`nav button[data-pane="${id}"]`);
-  if(!btn) return;
+  if(!btn) return showTab("pane-currency"); // e.g. a remembered tab that no longer exists
   document.querySelectorAll("nav button").forEach(b=>{
     b.classList.toggle("on", b===btn);
     b.setAttribute("aria-current", b===btn ? "page" : "false");

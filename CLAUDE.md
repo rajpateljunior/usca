@@ -9,10 +9,10 @@ iPhone-first PWA for US travelers in Canada. No build step, no dependencies: eve
 
 ## Conventions
 - Theme via CSS variables; dark values are defined twice (explicit `data-theme="dark"` and system-dark under `:root:not([data-theme="light"])`) — change both.
-- All persisted state goes through `store.get/set` (localStorage). Keys: `tab`, `seg:<id>`, `conv:<id>`, `province`, `taxprice`, `taxalc`, `taxcat`, `trip`, `triplen`, `tripwho`, `tip`, `fee`, `theme`, `usdcad`.
+- All persisted state goes through `store.get/set` (localStorage). Keys: `tab`, `seg:<id>`, `conv:<id>`, `province`, `taxprice`, `taxalc`, `taxcat`, `homegas`, `hometax`, `homeprice`, `tip`, `fee`, `theme`, `usdcad`.
 - Inputs get `addClear` (ⓧ button; call the returned sync after programmatic value changes) and `selectOnFocus` (deferred `setSelectionRange`, since iOS ignores `select()` on focus).
 - `parseNum` accepts arithmetic (`12.99×3+4.50`); the iOS decimal keypad has only digits and ".", hence the ±, +, × keys (`addKeys`).
-- Trip entries (`trip`) freeze `usd` at the rate and card fee when added. `duty` is price plus tax without tip or fee, used for the border allowance. User notes are rendered with `textContent` only. No `confirm()`: destructive actions use `offerUndo`.
+- "Cheaper than home?" (`renderGasCompare`, `renderShopCompare`): the gas card hangs off the fuel-price converter through `cfg.after`; the shopping card is redrawn by `renderTax` and hidden for Restaurant.
 - USD figures use `effRate()` (live rate minus the chosen card fee), not `usdCad` directly.
 - Currency: Frankfurter (`api.frankfurter.dev`, fallback `.app`), cached rate as offline fallback.
 
