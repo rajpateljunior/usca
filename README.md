@@ -4,7 +4,7 @@ A minimal, iPhone-optimized conversion app for US travelers in Canada. Live USD�
 
 **Sales tax by purchase type.** Shopping, Restaurant, Groceries and Alcohol are taxed differently in some provinces: BC charges no PST on restaurant food but 10% on alcohol, Saskatchewan has a 10% liquor tax instead of PST, Ontario taxes prepared food totaling $4 or less at 5%, and basic groceries are 0% everywhere.
 
-**Trip wallet.** "Add to trip" logs a purchase in CAD and USD. The Trip tab shows total spending and how much of the US duty-free allowance ($800 per person after 48 hours, otherwise $200) is used by the items you're bringing home. The list is stored only on that phone; use "Share list" to keep a copy.
+**Cheaper than home?** Enter your home gas price and sales tax once. Fuel → Price shows how much more or less gas costs here, and the sales-tax section shows the US price at which buying here pays off, or the exact difference if you enter the price at home. Both use the live rate and the chosen card fee.
 
 Quick-pick chips fill common values, tapping a result copies it, and the last tab, direction, values, province, tip, and card fee are remembered between launches. The iPhone decimal keypad has only digits and a dot, so extra keys fill the gaps: ± for below-zero temperatures, and + / × on the currency and shelf-price fields for adding up items (`12.99×3+4.50`). An optional 2.5% or 3% card foreign-transaction fee is applied to every USD figure. The theme button (top right) cycles Auto (follows the iPhone setting) → Light → Dark. Each field has an ⓧ to clear it, and tapping a field selects its value so typing replaces it.
 
